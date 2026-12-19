@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="sakura">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f4f7">
+  <title>训练日记</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="fitness.css">
+</head>
+<body>
+  <main id="trainingPage">
+    <header class="app-header">
+      <img src="icon.png" width="36" height="36" alt="">
+      <h1>训练日记</h1>
+      <a class="fit-link app-update" href="/check-update">检查更新</a>
+    </header>
+    <div id="trainingScroll">
+      <div class="notes-seg-panel" id="segFitness">
+        <div class="fit-subtabs" id="fitSubTabs" role="group" aria-label="健身页面">
+          <button type="button" data-fit-page="record">训练记录</button>
+          <button type="button" data-fit-page="history">动作库</button>
+          <button type="button" data-fit-page="stats">数据统计</button>
+        </div>
+        <div class="card" id="fitRecordPanel">
+          <div class="card-head">
+            <div class="icon-wrap" style="background:var(--badge-blue-bg);color:var(--blue)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3 9v6"/><path d="M21 9v6"/><path d="M6.5 12h11"/></svg>
+            </div>
+            <div class="card-title">健身记录</div>
+            <button type="button" class="card-action" id="fitAddToggle">+ 记录</button>
+          </div>
+          <div class="cal-wrap" id="fitCal"></div>
+        </div>
+        <div class="card fit-analysis" id="fitAnalysisPanel" hidden></div>
+      </div>
+    </div>
+  </main>
+  <div class="modal-mask hidden" id="appConfirmModal">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+      <div class="modal-title" id="appConfirmTitle">确认操作</div>
+      <div class="modal-text" id="appConfirmText"></div>
+      <div class="modal-actions">
+        <button class="modal-btn ghost" id="appConfirmCancel">取消</button>
+        <button class="modal-btn danger" id="appConfirmOk">确定</button>
+      </div>
+    </div>
+  </div>
+  <div class="fit-action-overlay fit-cal-help-overlay hidden" id="fitCalHelpView">
+    <section class="fit-cal-help-card" role="dialog" aria-modal="true" aria-labelledby="fitCalHelpTitle">
+      <h2 id="fitCalHelpTitle">日历标记说明</h2>
+      <div class="cal-legend">
+        <span><i class="lg lg-fit"></i>无氧训练日</span><span><i class="lg lg-fit-cardio"></i>有氧日</span>
+        <span><i class="lg lg-fit-dot"></i>还做了有氧</span>
+        <span><i class="lg lg-selected"></i>所选日期</span>
+        <span><i class="lg lg-today"></i>今天</span>
+      </div>
+      <button type="button" class="fit-link" id="fitCalHelpClose">关闭</button>
+    </section>
+  </div>
+  <div class="fit-action-overlay fit-editor-overlay hidden" id="fitForm">
+    <section class="fit-editor" role="dialog" aria-modal="true" aria-labelledby="fitEditorTitle">
+      <header class="fit-editor-head">
+        <button type="button" class="fit-link" id="fitEditorBack" aria-label="返回">‹</button>
+        <h2 id="fitEditorTitle">记录训练</h2>
+        <label class="fit-editor-status">
+          <input type="checkbox" id="fitDone" aria-label="已完成">
+          <span class="fit-session-status">计划中</span><span class="fit-session-status is-done">已完成</span>
+        </label>
+      </header>
+      <div class="fit-editor-body">
+        <label class="fit-editor-date">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>
+          <input type="date" id="fitDate" aria-label="训练日期" required>
+        </label>
+        <section class="fit-editor-section" aria-label="训练部位"><div class="fit-parts" id="fitParts"></div></section>
+        <section class="fit-editor-section">
+          <header class="fit-editor-section-head"><h3>训练动作</h3><button type="button" class="fit-edit-text" id="fitCopyLast">照上次练</button></header>
+          <div class="fit-ex-list" id="fitExList"></div>
+          <button type="button" class="fit-link fit-editor-add" id="fitAddEx">＋ 添加动作</button>
+        </section>
+        <section class="fit-editor-section">
+          <header class="fit-editor-section-head"><h3>有氧训练</h3>
+            <button type="button" class="fit-part fit-part-cardio" id="fitCardio" aria-label="标记有氧训练" aria-pressed="false">未标记</button>
+            <button type="button" class="fit-edit-text" id="fitCardioAdd">＋ 添加项目</button>
+          </header>
+          <div id="fitCardioItems"></div>
+        </section>
+        <details class="fit-editor-section fit-editor-memo" id="fitMemoSection">
+          <summary>备注（选填）</summary>
+          <textarea id="fitMemo" rows="2" aria-label="备注"></textarea>
+        </details>
+        <button type="button" class="fit-edit-text hidden" id="fitDelReq">删除这条记录</button>
+      </div>
+      <footer class="fit-editor-footer">
+        <p class="fit-inline-error" id="fitSaveError" role="alert"></p>
+        <div class="fit-form-actions">
+          <button type="button" class="btn ghost" id="fitCancel">取消</button>
+          <button type="button" class="btn" id="fitSave">保存训练</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+  <div class="fit-action-overlay hidden" id="fitStatsView">
+    <section class="fit-action-sheet" role="dialog" aria-modal="true" aria-labelledby="fitStatsDetailTitle">
+      <div class="fit-action-head"><button type="button" id="fitStatsClose" class="fit-link">‹ 返回</button></div>
+      <div id="fitStatsContent"></div>
+    </section>
+  </div>
+  <div class="fit-action-overlay hidden" id="fitActionView">
+    <section class="fit-action-sheet" role="dialog" aria-modal="true" aria-label="动作详情">
+      <div class="fit-action-head"><button type="button" id="fitActionClose" class="fit-link">‹ 返回</button></div>
+      <div id="fitActionContent"></div>
+    </section>
+  </div>
+  <div class="fit-action-overlay fit-settings-overlay hidden" id="fitSettingsView">
+    <section class="fit-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="fitSettingsTitle">
+      <header class="fit-settings-head">
+        <button type="button" class="fit-icon-button" id="fitSettingsBack" aria-label="返回设置" hidden>‹</button>
+        <h2 id="fitSettingsTitle">动作设置</h2>
+        <button type="button" class="fit-link" id="fitSettingsDone">完成</button>
+      </header>
+      <div class="fit-settings-body" id="fitSettingsContent"></div>
+      <p class="fit-inline-error" id="fitSettingsError" role="alert"></p>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="snack" class="snack">
+    <span id="snackText" class="snack-text" role="status"></span>
+    <button type="button" class="snack-act" id="snackAct" hidden>撤销</button>
+  </div>
+  <script src="fitness-model.js"></script>
+  <script src="fitness-ui.js"></script>
+  <script src="shell.js"></script>
+  <script src="training.js"></script>
+  <script src="calendar.js"></script>
+</body>
+</html>
