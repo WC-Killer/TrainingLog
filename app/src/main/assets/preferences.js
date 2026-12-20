@@ -1,0 +1,231 @@
+"use strict";
+
+const themes = {sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
+const modes = {system:"跟随系统", light:"浅色", dark:"深色"};
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const previousTheme = localStorage.getItem("our_theme");
+const preferences = {
+  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "sakura",
+  mode: localStorage.getItem("training_color_mode") || (previousTheme === "midnight" ? "dark" : "system"),
+  unit: localStorage.getItem("training_weight_unit") === "lb" ? "lb" : "kg",
+};
+const versionName = window.TrainingDevice?.versionName() || document.querySelector('meta[name="app-version"]').content;
+const kilogramsPerPound = 0.45359237;
+const weightUnit = () => preferences.unit;
+const shownUnit = unit => unit === "kg" ? weightUnit() : unit;
+const shownWeight = (value, unit = "kg") =>
+  value != null && unit === "kg" && weightUnit() === "lb" ? Number(value) / kilogramsPerPound : value;
+
+function weightInputValue(kilograms) {
+  if (kilograms === "" || kilograms == null || weightUnit() === "kg") return kilograms ?? "";
+  return String(Number(shownWeight(kilograms).toFixed(6)));
+}
+
+function inputKilograms(field) {
+  if (field.value === field.defaultValue) return field.dataset.kilograms || "";
+  if (field.value === "" || weightUnit() === "kg") return field.value;
+  return String(Number((Number(field.value) * kilogramsPerPound).toPrecision(14)));
+}
+
+function currentMode() {
+  return Object.hasOwn(modes, preferences.mode) ? preferences.mode : "system";
+}
+
+function applyAppearance() {
+  const mode = currentMode();
+  const isDark = mode === "dark" || (mode === "system" && systemDark.matches);
+  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "sakura";
+  const root = document.documentElement;
+  root.dataset.theme = isDark ? "midnight" : theme;
+  root.dataset.dark = String(isDark);
+  root.dataset.palette = theme;
+  window.TrainingDevice?.appearance(isDark, getComputedStyle(root).getPropertyValue("--bg").trim());
+  byId("mineAppearance").textContent = themes[theme] + " · " + modes[mode];
+}
+
+function updateMine() {
+  applyAppearance();
+  byId("mineWeightUnit").textContent = weightUnit();
+}
+
+function choiceList(name, choices, current) {
+  return '<div class="card">' + Object.entries(choices).map(([value, label]) =>
+    '<label class="mine-choice"><input type="radio" name="'+name+'" value="'+value+'"'+
+    (value===current?" checked":"")+'><span>'+esc(label)+'</span></label>').join("") + '</div>';
+}
+
+const panels = {
+  appearance: {
+    title: "外观设置",
+    render: () => '<h3>主题颜色</h3>'+choiceList("theme",themes,preferences.theme)+
+      '<h3>深色模式</h3>'+choiceList("mode",modes,currentMode()),
+  },
+  units: {
+    title: "重量单位",
+    render: () => choiceList("unit",{kg:"千克（kg）",lb:"磅（lb）"},weightUnit())+
+      '<p>重量的填写、记录和统计显示使用所选单位。有氧距离、配速及已有记录的实际重量保持原值。</p>',
+  },
+  backup: {
+    title: "数据备份与恢复",
+    render: () => '<div class="card"><p>备份当前训练日记里的训练记录和动作资料到 JSON 文件。恢复会用备份中的记录和动作资料替换当前数据。</p>'+
+      '<div class="mine-buttons"><button type="button" class="btn" data-backup="export">导出备份</button>'+
+      '<button type="button" class="btn ghost" data-backup="import">选择备份文件</button></div>'+
+      '<p id="mineBackupStatus" class="fit-inline-error" role="status" hidden></p></div>',
+  },
+  help: {
+    title: "使用帮助",
+    render: () => '<div class="card"><h3>记录一次训练</h3><p>在训练记录中选择日期并点「+ 记录」。填写部位、动作、各组重量和次数，也可添加递减段或有氧项目。</p>'+
+      '<h3>查看动作和趋势</h3><p>在动作库搜索动作并点开详情。数据统计可以按日期筛选，点统计卡片可查看关联训练。</p>'+
+      '<h3>保存数据</h3><p>更换设备前可在「数据备份与恢复」导出 JSON。恢复前请确认备份和本机的数据。</p></div>',
+  },
+  about: {
+    title: "关于应用",
+    render: () => '<div class="card mine-identity"><img src="icon.png" width="56" height="56" alt="">'+
+      '<div><h2>训练日记</h2><p>版本 '+esc(versionName)+'</p></div></div>'+
+      '<div class="card"><p>用于记录力量和有氧训练。训练记录和动作资料保存在本机。</p></div>',
+  },
+};
+
+function openMinePanel(name) {
+  const panel = panels[name];
+  byId("mineSettingsTitle").textContent = panel.title;
+  byId("mineSettingsContent").innerHTML = panel.render();
+  byId("mineSettingsView").querySelector(".mine-sheet").scrollTop = 0;
+  openOverlay("mineSettingsView");
+}
+
+const backupLimit = 8 * 1024 * 1024;
+const backupFormat = "training-diary";
+const recordKeys = ["our_fitness_v1", "our_fitness_action_profiles_v1"];
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const optionalArray = (value, test) => value == null || (Array.isArray(value) && value.every(test));
+const isText = value => typeof value === "string";
+const validSegment = entry => entry == null || (isObject(entry) &&
+  [entry.reps, entry.weight].every(value => value == null || isText(value) || Number.isFinite(value)));
+
+function validExercise(exercise) {
+  return isObject(exercise) && isText(exercise.name) && optionalArray(exercise.aliases, isText) &&
+    optionalArray(exercise.setList, group => validSegment(group) && optionalArray(group?.drops, validSegment));
+}
+
+function uniqueItems(items, validate) {
+  return Array.isArray(items) && items.every(item => isObject(item) && isText(item.id) && item.id && validate(item)) &&
+    new Set(items.map(item => item.id)).size === items.length;
+}
+
+function validBackupDate(value) {
+  if (!isText(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0,10) === value;
+}
+
+function parseBackup(raw) {
+  if (!isText(raw) || new Blob([raw]).size > backupLimit) throw new Error("备份文件过大或无法读取");
+  const data = JSON.parse(raw);
+  const validRecords = uniqueItems(data?.records, record =>
+    validBackupDate(record.date) &&
+    optionalArray(record.parts, isText) && optionalArray(record.exercises, validExercise) &&
+    optionalArray(record.cardio, item => isObject(item) && isText(item.type) &&
+      (item.fields == null || isObject(item.fields))));
+  const validProfiles = uniqueItems(data?.profiles, item => isText(item.name) && optionalArray(item.aliases, isText));
+  if (data?.format !== backupFormat || data.version !== 1 || !validRecords || !validProfiles) {
+    throw new Error("备份格式无效");
+  }
+  return data;
+}
+
+function backupStatus(text) {
+  const status = byId("mineBackupStatus");
+  if (!status) {
+    if (text) toast(text);
+    return;
+  }
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+function exportTrainingBackup() {
+  try {
+    const [records, profiles] = recordKeys.map(key => JSON.parse(localStorage.getItem(key) || "[]"));
+    const text = JSON.stringify({format:backupFormat,version:1,exportedAt:new Date().toISOString(),records,profiles});
+    parseBackup(text);
+    const name = "Training-Diary-" + fitTodayStr() + ".json";
+    if (window.TrainingDevice) {
+      window.TrainingDevice.exportBackup(name,text);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text],{type:"application/json"}));
+    Object.assign(document.createElement("a"),{href:url,download:name}).click();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+  } catch {
+    backupStatus("无法导出备份，请检查本地记录");
+  }
+}
+
+window.importTrainingBackup = async raw => {
+  let data;
+  try { data = parseBackup(raw); }
+  catch { backupStatus("无法恢复，请选择有效的训练日记备份"); return; }
+  if (!await appConfirm("恢复训练备份？",
+    "将以文件中的 "+data.records.length+" 条训练和 "+data.profiles.length+" 条动作资料替换当前本地数据。",
+    {okText:"恢复备份"})) return;
+
+  const previous = recordKeys.map(key=>localStorage.getItem(key));
+  const next = [JSON.stringify(data.records),JSON.stringify(data.profiles)];
+  let written = 0;
+  try {
+    for (; written < recordKeys.length; written++) localStorage.setItem(recordKeys[written],next[written]);
+  } catch {
+    for (let i=written-1;i>=0;i--) {
+      if (previous[i] === null) localStorage.removeItem(recordKeys[i]);
+      else localStorage.setItem(recordKeys[i],previous[i]);
+    }
+    backupStatus("恢复失败，请检查可用存储空间");
+    return;
+  }
+  renderFitness();
+  closeOverlay("mineSettingsView");
+  toast("备份已恢复");
+};
+
+byId("mineSettingsContent").addEventListener("change", event => {
+  const keys = {theme:"our_theme",mode:"training_color_mode",unit:"training_weight_unit"};
+  const {name,value} = event.target;
+  if (!Object.hasOwn(keys,name)) return;
+  localStorage.setItem(keys[name],value);
+  preferences[name] = value;
+  updateMine();
+  if (name === "unit") renderFitness();
+});
+byId("minePage").addEventListener("click", event => {
+  const button = event.target.closest("[data-mine-open]");
+  if (button) openMinePanel(button.dataset.mineOpen);
+  else if (event.target.closest('a[href="/check-update"]') && !window.TrainingDevice) {
+    event.preventDefault();
+    window.open("https://github.com/WC-Killer/TrainingLog/releases/latest","_blank","noopener,noreferrer");
+  }
+});
+byId("mineSettingsContent").addEventListener("click", event => {
+  const action = event.target.closest("[data-backup]")?.dataset.backup;
+  if (action) backupStatus("");
+  if (action === "export") exportTrainingBackup();
+  if (action === "import") {
+    if (window.TrainingDevice) window.TrainingDevice.chooseBackup();
+    else byId("mineBackupFile").click();
+  }
+});
+byId("mineBackupFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (file.size > backupLimit) { backupStatus("备份文件不能超过 8 MB"); return; }
+  try { await window.importTrainingBackup(await file.text()); }
+  catch { backupStatus("无法读取备份文件"); }
+});
+byId("mineSettingsClose").onclick = () => closeOverlay("mineSettingsView");
+byId("mineSettingsView").onclick = event => {
+  if (event.target === event.currentTarget) closeOverlay("mineSettingsView");
+};
+document.querySelectorAll("[data-app-version]").forEach(node=>node.textContent=versionName);
+systemDark.addEventListener("change",applyAppearance);
+updateMine();

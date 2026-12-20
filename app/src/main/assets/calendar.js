@@ -160,7 +160,7 @@ function fitDayDetailHTML(ds) {
     const reps=model.numeric(group.reps), weight=model.numeric(group.weight);
     const count=reps===null?"":num(reps);
     if (kind==="body" || weight===null) return count?count+"次":"—";
-    const load=(kind==="assist"?"辅助 ":"")+num(weight)+"kg";
+    const load=(kind==="assist"?"辅助 ":"")+num(shownWeight(weight))+weightUnit();
     return count?count+"×"+load:load;
   }
   return '<div class="cal-detail fit-session-list">'+records.map(record=>{
@@ -187,7 +187,7 @@ function fitDayDetailHTML(ds) {
       '<div class="fit-session-top"><div class="fit-session-parts">'+parts.join("")+'</div>'+
       (mine?'<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">编辑</button>':"")+'</div>'+
       (exercises.length?'<div class="fit-session-total">'+summary.map(value=>'<span>'+value+'</span>').join(" ")+'</div>':"")+
-      (total.volume===null?"":'<div class="fit-session-volume">已记录负重容量 <strong>'+num(total.volume)+' kg</strong></div>')+
+      (total.volume===null?"":'<div class="fit-session-volume">已记录负重容量 <strong>'+num(shownWeight(total.volume))+' '+weightUnit()+'</strong></div>')+
       '</header>'+(rows?'<div class="fit-session-exercises">'+rows+'</div>':"")+
       window.FitnessUI.cardioSummary(record.cardio)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
   }).join("")+'</div>';

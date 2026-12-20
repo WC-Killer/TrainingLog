@@ -4,25 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8f4f7">
+  <meta name="app-version" content="1.0.4">
   <title>训练日记</title>
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="fitness.css">
 </head>
 <body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></symbol>
+    <symbol id="icon-dumbbell" viewBox="0 0 24 24"><path d="M6.5 6.5v11m11-11v11M3 9v6m18-6v6M6.5 12h11"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-6"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="icon-theme" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3A1.6 1.6 0 0 1 16 15h2a3 3 0 0 0 3-3 9 9 0 0 0-9-9ZM7.5 10h.01m4.5-3h.01m4.5 3h.01"/></symbol>
+    <symbol id="icon-weight" viewBox="0 0 24 24"><path d="M4 7h16l2 14H2L4 7ZM9 7V5a3 3 0 0 1 6 0v2"/></symbol>
+    <symbol id="icon-backup" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 14l2 2 5-5"/></symbol>
+    <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2m0 3h.01"/></symbol>
+    <symbol id="icon-update" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></symbol>
+    <symbol id="icon-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  </svg>
   <main id="trainingPage">
     <header class="app-header">
       <img src="icon.png" width="36" height="36" alt="">
       <h1>训练日记</h1>
-      <a class="fit-link app-update" href="/check-update">检查更新</a>
     </header>
     <div id="trainingScroll">
       <div class="notes-seg-panel" id="segFitness">
-        <div class="fit-subtabs" id="fitSubTabs" role="group" aria-label="健身页面">
-          <button type="button" data-fit-page="record">训练记录</button>
-          <button type="button" data-fit-page="history">动作库</button>
-          <button type="button" data-fit-page="stats">数据统计</button>
-        </div>
         <div class="card" id="fitRecordPanel">
           <div class="card-head">
             <div class="icon-wrap" style="background:var(--badge-blue-bg);color:var(--blue)">
@@ -35,8 +43,46 @@
         </div>
         <div class="card fit-analysis" id="fitAnalysisPanel" hidden></div>
       </div>
+      <section id="minePage" class="mine-page" aria-label="我的" hidden>
+        <div class="card mine-identity">
+          <img src="icon.png" width="56" height="56" alt="">
+          <div><h2>训练日记</h2><p>版本 <span data-app-version></span></p></div>
+        </div>
+        <section class="mine-group" aria-labelledby="generalSettings">
+          <h2 id="generalSettings">常规设置</h2>
+          <div class="card mine-list">
+            <button class="mine-row" type="button" data-mine-open="appearance"><svg aria-hidden="true"><use href="#icon-theme"/></svg><span>外观设置</span><small id="mineAppearance"></small><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
+            <button class="mine-row" type="button" data-mine-open="units"><svg aria-hidden="true"><use href="#icon-weight"/></svg><span>重量单位</span><small id="mineWeightUnit"></small><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
+            <button class="mine-row" type="button" data-mine-open="backup"><svg aria-hidden="true"><use href="#icon-backup"/></svg><span>数据备份与恢复</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
+          </div>
+        </section>
+        <section class="mine-group" aria-labelledby="helpSettings">
+          <h2 id="helpSettings">帮助与应用</h2>
+          <div class="card mine-list">
+            <button class="mine-row" type="button" data-mine-open="help"><svg aria-hidden="true"><use href="#icon-help"/></svg><span>使用帮助</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
+            <a class="mine-row" href="/check-update"><svg aria-hidden="true"><use href="#icon-update"/></svg><span>检查更新</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></a>
+            <button class="mine-row" type="button" data-mine-open="about"><svg aria-hidden="true"><use href="#icon-about"/></svg><span>关于应用</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
+          </div>
+        </section>
+      </section>
     </div>
+    <nav id="fitSubTabs" class="training-nav" aria-label="主导航">
+      <button type="button" data-fit-page="record" aria-current="page" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-calendar"/></svg><span>训练记录</span></button>
+      <button type="button" data-fit-page="history" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-dumbbell"/></svg><span>动作库</span></button>
+      <button type="button" data-fit-page="stats" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-chart"/></svg><span>数据统计</span></button>
+      <button type="button" data-fit-page="mine" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-user"/></svg><span>我的</span></button>
+    </nav>
   </main>
+  <div class="fit-action-overlay hidden" id="mineSettingsView">
+    <section class="fit-action-sheet mine-sheet" role="dialog" aria-modal="true" aria-labelledby="mineSettingsTitle">
+      <header class="fit-action-head mine-sheet-head">
+        <button type="button" class="fit-link" id="mineSettingsClose">‹ 返回</button>
+        <h2 id="mineSettingsTitle"></h2>
+      </header>
+      <div id="mineSettingsContent"></div>
+    </section>
+  </div>
+  <input type="file" accept=".json,application/json" id="mineBackupFile" hidden>
   <div class="modal-mask hidden" id="appConfirmModal">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
       <div class="modal-title" id="appConfirmTitle">确认操作</div>
@@ -133,6 +179,7 @@
   <script src="fitness-model.js"></script>
   <script src="fitness-ui.js"></script>
   <script src="shell.js"></script>
+  <script src="preferences.js"></script>
   <script src="training.js"></script>
   <script src="calendar.js"></script>
 </body>

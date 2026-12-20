@@ -6,10 +6,6 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({
 })[character]);
 const layers = [];
 const confirmation = byId("appConfirmModal");
-const savedTheme = localStorage.getItem("our_theme");
-if (["sakura", "ocean", "mint", "sunset", "midnight"].includes(savedTheme)) {
-  document.documentElement.dataset.theme = savedTheme;
-}
 let cancelConfirmation;
 let noticeTimer;
 let toastTimer;

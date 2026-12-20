@@ -5,7 +5,7 @@
   const flatOptions=(items,value)=>items.map(([key,text])=>'<option value="'+esc(key)+'"'+(key===value?" selected":"")+'>'+esc(text)+'</option>').join("");
   const number = value => value == null ? "—" : Number(value).toLocaleString("zh-CN",{maximumFractionDigits:2});
   const detailMetric=([label,value,unit])=>'<div class="fit-detail-metric"><dt>'+esc(label)+'</dt><dd>'+
-    number(value)+(value==null||!unit?"":' <small>'+esc(unit)+'</small>')+'</dd></div>';
+    number(shownWeight(value,unit))+(value==null||!unit?"":' <small>'+esc(shownUnit(unit))+'</small>')+'</dd></div>';
   let api, page="record", activeId="", series="", trend="maxWeight", query="", part="";
   const filters={stats:{preset:"all",start:"",end:""},detail:{preset:"all",start:"",end:""}};
   const drafts=new WeakMap();
@@ -50,7 +50,7 @@
 
   function segmentText(group,kind) {
     const reps=M.numeric(group.reps), weight=M.numeric(group.weight);
-    const label=kind==="body" ? "自重" : weight===null ? "重量未填" : (kind==="assist"?"辅助 ":"")+number(weight)+" kg";
+    const label=kind==="body" ? "自重" : weight===null ? "重量未填" : (kind==="assist"?"辅助 ":"")+number(shownWeight(weight))+" "+weightUnit();
     return label+" × "+(reps===null?"次数未填":number(reps)+" 次");
   }
   function groupText(group,kind) {
@@ -115,13 +115,26 @@
     }).join("");
   }
 
+  const pageScroll = {record:0,history:0,stats:0,mine:0};
   function selectPage(next) {
+    if (!Object.hasOwn(pageScroll,next)) return;
+    const viewport=byId("trainingScroll");
+    pageScroll[page]=viewport.scrollTop;
+    closeSelect();
     if (next!=="stats") statsPlot?.disconnect();
     page=next;
-    for (const tab of byId("fitSubTabs").querySelectorAll("button")) tab.setAttribute("aria-pressed",String(tab.dataset.fitPage===page));
+    for (const tab of byId("fitSubTabs").querySelectorAll("button")) {
+      const selected=tab.dataset.fitPage===page;
+      tab.setAttribute("aria-pressed",String(selected));
+      if (selected) tab.setAttribute("aria-current","page");
+      else tab.removeAttribute("aria-current");
+    }
+    byId("segFitness").hidden=page==="mine";
+    byId("minePage").hidden=page!=="mine";
     byId("fitRecordPanel").hidden=page!=="record";
-    byId("fitAnalysisPanel").hidden=page==="record";
+    byId("fitAnalysisPanel").hidden=page==="record" || page==="mine";
     refresh();
+    viewport.scrollTop=pageScroll[page];
   }
   function selectedRange(key) {
     const {preset,start,end}=filters[key];
@@ -169,15 +182,15 @@
     const range=selectedRange("detail");
     const points=trendRows.filter(point=>M.inRange(point.date,range)).flatMap(point=>{
       const value=point.metrics[trend];
-      return Number.isFinite(value)?[{...point,day:Date.parse(point.date)/dayMs,value}]:[];
+      return Number.isFinite(value)?[{...point,day:Date.parse(point.date)/dayMs,value:shownWeight(value,unit)}]:[];
     }).reverse();
     panel.innerHTML='<div class="fit-trend-head"><h3>表现趋势</h3><div class="fit-trend-controls">'+
       '<select aria-label="日期范围" data-range="detail">'+flatOptions(ranges,dates.preset)+'</select>'+
       '<select aria-label="统计指标" data-trend>'+flatOptions(trendKeys.map(key=>[key,charts[key][0]]),trend)+'</select></div></div>'+
       (dates.preset==="custom"?'<div class="fit-filters fit-trend-dates"><label>从<input type="date" data-date-key="start" data-for-range="detail" value="'+esc(dates.start)+'"></label>'+
         '<label>到<input type="date" data-date-key="end" data-for-range="detail" value="'+esc(dates.end)+'"></label></div>':"")+
-      trendPlotHTML(points,label,unit,"所选范围暂无此指标的有效数据。");
-    if (points.length>1) trendResize=mountTrendPlot(panel,points,unit,trendView);
+      trendPlotHTML(points,label,shownUnit(unit),"所选范围暂无此指标的有效数据。");
+    if (points.length>1) trendResize=mountTrendPlot(panel,points,shownUnit(unit),trendView);
   }
 
   function trendPlotHTML(points,label,unit,empty) {
@@ -409,7 +422,8 @@
   }
   function rawHistoryGroups(exercise) {
     const input=value=>value==null || value===""?"—":value;
-    const text=segment=>input(segment.weight)+" kg × "+input(segment.reps)+" 次";
+    const text=segment=>(weightUnit()==="kg"?input(segment.weight):number(shownWeight(M.numeric(segment.weight))))+
+      " "+weightUnit()+" × "+input(segment.reps)+" 次";
     return '<ol class="fit-group-list">'+M.setsOf(exercise).filter(Boolean).map(set=>'<li>'+esc(
       [text(set),...(set.drops||[]).filter(Boolean).map(drop=>"递减 "+text(drop))].join("；"))+'</li>').join("")+'</ol>';
   }
@@ -706,7 +720,7 @@
   }
 
   function statValue(value,unit) {
-    return '<span>'+number(value)+'</span>'+(value==null?"":'<small>'+esc(unit)+'</small>');
+    return '<span>'+number(shownWeight(value,unit))+'</span>'+(value==null?"":'<small>'+esc(shownUnit(unit))+'</small>');
   }
 
   function statsValueFor(row,key) {
@@ -725,7 +739,7 @@
     return '<div class="fit-stats-cards">'+Object.entries(statsLabels).map(([key,[label,unit]])=>
       '<button type="button" class="fit-stat pressable" data-stats-detail="'+key+'">'+
       '<span>'+label+'</span><b class="'+(key==="cardio"?"fit-b-cardio ":"")+
-      (number(report[key]).length>7?"fit-stats-long-value":"")+'">'+statValue(report[key],unit)+
+      (number(shownWeight(report[key],unit)).length>7?"fit-stats-long-value":"")+'">'+statValue(report[key],unit)+
       '</b><span class="fit-stats-arrow" aria-hidden="true">›</span></button>').join("")+'</div>';
   }
 
@@ -748,9 +762,9 @@
   }
 
   function statsChart(panel,rows,metric,label,unit,view,empty) {
-    const points=M.dailyTrend(rows,metric).map(point=>({...point,day:Date.parse(point.date)/dayMs}));
-    panel.innerHTML=trendPlotHTML(points,label,unit,empty);
-    if (points.length>1) return mountTrendPlot(panel,points,unit,view);
+    const points=M.dailyTrend(rows,metric).map(point=>({...point,value:shownWeight(point.value,unit),day:Date.parse(point.date)/dayMs}));
+    panel.innerHTML=trendPlotHTML(points,label,shownUnit(unit),empty);
+    if (points.length>1) return mountTrendPlot(panel,points,shownUnit(unit),view);
   }
 
   function renderStatsTrend() {
@@ -904,7 +918,6 @@
     container.addEventListener("click",event=>{
       const button=event.target.closest("button");
       if(!button) return;
-      if(button.dataset.fitPage) selectPage(button.dataset.fitPage);
       if(button.dataset.openAction) showAction(button.dataset.openAction);
       if(button.dataset.statsDetail) showStatsDetail(button);
       if(button.hasAttribute("data-open-fit-settings")) openActionSettings(button);
@@ -1076,6 +1089,10 @@
     },true);
     window.visualViewport?.addEventListener("resize",()=>closeSelect());
     bind(byId("segFitness"));
+    byId("fitSubTabs").addEventListener("click",event=>{
+      const button=event.target.closest("[data-fit-page]");
+      if(button) selectPage(button.dataset.fitPage);
+    });
     bindSettings();
     bind(byId("fitActionView"));
     const statsLayer=byId("fitStatsView"), actionLayer=byId("fitActionView");

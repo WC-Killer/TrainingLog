@@ -399,9 +399,68 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 }
 .app-header img { border-radius: 10px; flex-shrink: 0; }
 .app-header h1 { margin: 0; font-size: var(--ui-title-size); font-weight: 750; line-height: 1.15; }
-.app-update { display: inline-flex; align-items: center; margin-inline-start: auto; text-decoration: none; white-space: nowrap; }
+.icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+.training-nav {
+  flex: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px;
+  padding: 6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background: var(--ui-nav-bg); border-top: 1px solid var(--divider);
+}
+.training-nav button {
+  min-width: 0; min-height: 51px; border: 0; border-radius: 12px; background: transparent;
+  display: grid; place-items: center; align-content: center; gap: 3px;
+  color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.training-nav button[aria-current="page"] { background: var(--ui-selection); color: var(--ui-action); font-weight: 750; }
+.training-nav button:active, .mine-row:active { background: var(--press); }
+.training-nav svg, .mine-row > svg {
+  width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+.mine-page[hidden], #segFitness[hidden] { display: none; }
+.mine-page { display: grid; gap: 17px; }
+.mine-identity { display: flex; align-items: center; gap: 13px; }
+.mine-identity img { border-radius: 14px; flex: none; }
+.mine-identity h2, .mine-identity p { margin: 0; }
+.mine-identity h2 { font-size: 19px; }
+.mine-identity p { margin-top: 2px; color: var(--ink-soft); font-size: 13px; }
+.mine-group h2 { margin: 0 0 6px 4px; color: var(--ink-soft); font-size: 13px; font-weight: 650; }
+.mine-list { padding-block: 0; }
+.mine-row {
+  display: flex; width: 100%; min-height: 53px; gap: 11px; align-items: center; text-align: start;
+  border: 0; padding: 8px 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px;
+  text-decoration: none; cursor: pointer;
+}
+.mine-row + .mine-row { border-top: 1px solid var(--divider); }
+.mine-row > span { flex: 1; }
+.mine-row svg { color: var(--ui-action); }
+.mine-row > .mine-next { width: 16px; height: 16px; color: var(--muted); }
+.mine-row small { font-size: 13px; text-align: end; color: var(--muted); }
+.mine-sheet { padding-inline: var(--pad); }
+.mine-sheet-head { display: flex; align-items: center; gap: 10px; }
+.mine-sheet-head h2 { margin: 0; }
+.mine-sheet .card { margin-bottom: 12px; }
+.mine-sheet h3 { font-size: 15px; margin: 3px 0 8px; }
+.mine-sheet p, .mine-sheet li { color: var(--ink-soft); font-size: 15px; }
+.mine-choice { min-height: 46px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.mine-choice + .mine-choice { border-top: 1px solid var(--divider); }
+.mine-choice input { accent-color: var(--ui-action); }
+.mine-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.mine-buttons .btn { min-height: 44px; }
+body.overlay-open .training-nav { visibility: hidden; }
+[data-dark="true"] { color-scheme: dark; }
+[data-dark="true"][data-palette="ocean"] { --accent: #83b8ff; --btn-bg: #275b9a; --tint: #223855; }
+[data-dark="true"][data-palette="mint"] { --accent: #8bdba9; --btn-bg: #2a6b4a; --tint: #243d34; }
+[data-dark="true"][data-palette="sunset"] { --accent: #ffb17b; --btn-bg: #935125; --tint: #482f29; }
+[data-dark="true"][data-palette]:not([data-palette="sakura"]) {
+  --accent-soft: color-mix(in srgb,var(--accent) 20%,transparent);
+  --accent-ring: color-mix(in srgb,var(--accent) 55%,transparent);
+  --grad-soft: linear-gradient(135deg,var(--tint),var(--card));
+}
+.toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+.snack { bottom: calc(72px + env(safe-area-inset-bottom)); }
+body.overlay-open .toast, body.overlay-open .snack { bottom: calc(16px + env(safe-area-inset-bottom)); }
 #trainingScroll {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; overflow-anchor: none;
   padding: 0 var(--pad) calc(24px + env(safe-area-inset-bottom));
 }
 body.overlay-open #trainingScroll { overflow: hidden; }
@@ -428,6 +487,4 @@ body.overlay-open #trainingScroll { overflow: hidden; }
 .modal-mask.closing, .fit-action-overlay.closing { pointer-events: none; }
 .modal-mask.closing { animation: maskOut var(--ui-pop-out) var(--ease-std) both; }
 .modal-mask.closing .modal-box { animation: uiDialogOut var(--ui-pop-out) var(--ease-std) both; }
-.toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
-.snack { bottom: calc(16px + env(safe-area-inset-bottom)); }
 #segFitness .fit-stat b { font-variant-numeric: lining-nums tabular-nums; }

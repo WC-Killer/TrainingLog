@@ -109,9 +109,11 @@ function fitNormEx(ex) {
 }
 function fitSetHTML(set, actionIndex, setIndex) {
   const key = actionIndex + "," + setIndex;
-  const field = (value, cls, label) => '<span class="fit-num"><input type="number" min="0" step="any" inputmode="decimal" aria-label="' +
-    label + '" class="' + cls + '" placeholder="—" value="' + esc(value ?? "") + '"></span>';
-  const fields = (values, prefix) => field(values.reps, "fit-reps", prefix + "次数") + field(values.weight, "fit-wt", prefix + "重量（kg）");
+  const field = (value, cls, label, kilograms) => '<span class="fit-num"><input type="number" min="0" step="any" inputmode="decimal" aria-label="' +
+    label + '" class="' + cls + '" placeholder="—" value="' + esc(value ?? "") + '"' +
+    (kilograms===undefined?"":' data-kilograms="'+esc(kilograms)+'"') + '></span>';
+  const fields = (values, prefix) => field(values.reps, "fit-reps", prefix + "次数") +
+    field(weightInputValue(values.weight), "fit-wt", prefix + "重量（"+weightUnit()+"）", values.weight ?? "");
   const remove = (attr, label) => '<button type="button" class="fit-set-x" aria-label="' + label + '" ' + attr + '>−</button>';
   const drops = (set.drops || []).map((drop, index) =>
     '<div class="fit-set drop"><span class="fit-set-no"></span>' + fields(drop, "递减段") + '<span class="fit-set-tag">递减段</span>' +
@@ -127,7 +129,7 @@ function fitExRowHTML(ex, i) {
     '<input type="text" class="fit-ex-name" aria-label="动作名称" placeholder="动作名，如深蹲" value="' + esc(ex.name || "") + '">' +
     '<details class="fit-editor-menu"><summary aria-label="动作操作">⋯</summary>' +
     '<button type="button" class="fit-edit-text" data-del="' + i + '">删除动作</button></details></div>' +
-    window.FitnessUI.setupHTML() + '<div class="fit-editor-columns"><span>组</span><span>次数</span><span>重量（kg）</span></div>' +
+    window.FitnessUI.setupHTML() + '<div class="fit-editor-columns"><span>组</span><span>次数</span><span>重量（'+weightUnit()+'）</span></div>' +
     sets + '<div class="fit-set-tools"><button type="button" class="fit-tool-sm" data-emptyset="' + i + '">＋ 加一组</button>' +
     '<button type="button" class="fit-tool-sm" data-copyset="' + i + '"' + (sets ? "" : " disabled") + '>复制上一组</button></div></div>';
 }
@@ -304,7 +306,7 @@ function fitDraftFromDOM() {
     const sets = [];
     Array.prototype.forEach.call(r.querySelectorAll(".fit-set"), function (el) {
       const reps = el.querySelector(".fit-reps").value;
-      const weight = el.querySelector(".fit-wt").value;
+      const weight = inputKilograms(el.querySelector(".fit-wt"));
       if (el.classList.contains("drop")) {
         if (sets.length) sets[sets.length - 1].drops.push({ reps: reps, weight: weight });
       } else {
@@ -324,7 +326,7 @@ function collectFitExs() {
     const groups = [];
     r.querySelectorAll(".fit-set").forEach(el => {
       const reps = window.FitnessModel.numeric(el.querySelector(".fit-reps").value);
-      const weight = window.FitnessModel.numeric(el.querySelector(".fit-wt").value);
+      const weight = window.FitnessModel.numeric(inputKilograms(el.querySelector(".fit-wt")));
       if (!el.classList.contains("drop")) {
         groups.push({reps,weight,drops:[]});
       } else if (groups.length && (reps!==null || weight!==null)) {
