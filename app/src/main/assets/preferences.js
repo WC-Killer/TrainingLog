@@ -1,12 +1,12 @@
 "use strict";
 
-const themes = {sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
+const themes = {graphite:"青柠", sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
 const modes = {system:"跟随系统", light:"浅色", dark:"深色"};
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const previousTheme = localStorage.getItem("our_theme");
 const preferences = {
-  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "sakura",
-  mode: localStorage.getItem("training_color_mode") || (previousTheme === "midnight" ? "dark" : "system"),
+  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "graphite",
+  mode: localStorage.getItem("training_color_mode") || (!previousTheme || previousTheme === "midnight" ? "dark" : "system"),
   unit: localStorage.getItem("training_weight_unit") === "lb" ? "lb" : "kg",
 };
 const versionName = window.TrainingDevice?.versionName() || document.querySelector('meta[name="app-version"]').content;
@@ -34,7 +34,7 @@ function currentMode() {
 function applyAppearance() {
   const mode = currentMode();
   const isDark = mode === "dark" || (mode === "system" && systemDark.matches);
-  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "sakura";
+  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "graphite";
   const root = document.documentElement;
   root.dataset.theme = isDark ? "midnight" : theme;
   root.dataset.dark = String(isDark);
@@ -63,20 +63,20 @@ const panels = {
   units: {
     title: "重量单位",
     render: () => choiceList("unit",{kg:"千克（kg）",lb:"磅（lb）"},weightUnit())+
-      '<p>重量的填写、记录和统计显示使用所选单位。有氧距离、配速及已有记录的实际重量保持原值。</p>',
+      '',
   },
   backup: {
     title: "数据备份与恢复",
-    render: () => '<div class="card"><p>备份当前训练日记里的训练记录和动作资料到 JSON 文件。恢复会用备份中的记录和动作资料替换当前数据。</p>'+
+    render: () => '<div class="card"><p>恢复备份会替换本机的训练和动作。</p>'+
       '<div class="mine-buttons"><button type="button" class="btn" data-backup="export">导出备份</button>'+
       '<button type="button" class="btn ghost" data-backup="import">选择备份文件</button></div>'+
       '<p id="mineBackupStatus" class="fit-inline-error" role="status" hidden></p></div>',
   },
   help: {
     title: "使用帮助",
-    render: () => '<div class="card"><h3>记录一次训练</h3><p>在训练记录中选择日期并点「+ 记录」。填写部位、动作、各组重量和次数，也可添加递减段或有氧项目。</p>'+
-      '<h3>查看动作和趋势</h3><p>在动作库搜索动作并点开详情。数据统计可以按日期筛选，点统计卡片可查看关联训练。</p>'+
-      '<h3>保存数据</h3><p>更换设备前可在「数据备份与恢复」导出 JSON。恢复前请确认备份和本机的数据。</p></div>',
+    render: () => '<div class="card"><h3>记录一次训练</h3><p>点底部的加号记录训练。点顶部月份展开日历。</p>'+
+      '<h3>查看动作和趋势</h3><p>在动作库点开动作看历史，在统计中选择日期范围。</p>'+
+      '<h3>保存数据</h3><p>换手机前，在「数据备份与恢复」导出备份。</p></div>',
   },
   about: {
     title: "关于应用",
@@ -192,6 +192,7 @@ byId("mineSettingsContent").addEventListener("change", event => {
   const keys = {theme:"our_theme",mode:"training_color_mode",unit:"training_weight_unit"};
   const {name,value} = event.target;
   if (!Object.hasOwn(keys,name)) return;
+  if (name==="theme") localStorage.setItem(keys.mode,currentMode());
   localStorage.setItem(keys[name],value);
   preferences[name] = value;
   updateMine();

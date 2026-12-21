@@ -97,6 +97,7 @@ public final class MainActivity extends Activity {
             case "calendar.js":
             case "fitness-model.js":
             case "fitness-ui.js": return "application/javascript";
+            case "plates.png":
             case "icon.png": return "image/png";
             default: return null;
         }

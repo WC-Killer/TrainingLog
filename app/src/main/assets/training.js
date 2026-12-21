@@ -112,24 +112,26 @@ function fitSetHTML(set, actionIndex, setIndex) {
   const field = (value, cls, label, kilograms) => '<span class="fit-num"><input type="number" min="0" step="any" inputmode="decimal" aria-label="' +
     label + '" class="' + cls + '" placeholder="—" value="' + esc(value ?? "") + '"' +
     (kilograms===undefined?"":' data-kilograms="'+esc(kilograms)+'"') + '></span>';
-  const fields = (values, prefix) => field(values.reps, "fit-reps", prefix + "次数") +
-    field(weightInputValue(values.weight), "fit-wt", prefix + "重量（"+weightUnit()+"）", values.weight ?? "");
-  const remove = (attr, label) => '<button type="button" class="fit-set-x" aria-label="' + label + '" ' + attr + '>−</button>';
+  const fields = (values, prefix) => field(weightInputValue(values.weight), "fit-wt", prefix + "重量（"+weightUnit()+"）", values.weight ?? "") +
+    field(values.reps, "fit-reps", prefix + "次数");
+  const menu = (attr, label, drop) =>
+    '<details class="fit-editor-menu set-menu"><summary aria-label="'+label+'操作">⋯</summary><div>'+
+    (drop ? "" : '<button type="button" data-addseg="'+key+'">添加递减段</button>')+
+    '<button type="button" class="remove-row" '+attr+'>删除'+label+'</button></div></details>';
   const drops = (set.drops || []).map((drop, index) =>
-    '<div class="fit-set drop"><span class="fit-set-no"></span>' + fields(drop, "递减段") + '<span class="fit-set-tag">递减段</span>' +
-    remove('data-delseg="' + key + ',' + index + '"', "删除递减段") + "</div>").join("");
-  return '<div class="fit-set"><span class="fit-set-no">' + (setIndex + 1) + '</span>' + fields(set, "第 " + (setIndex + 1) + " 组") +
-    '<button type="button" class="fit-set-act" data-addseg="' + key + '" aria-label="添加递减段">递减 ＋</button>' +
-    remove('data-delset="' + key + '"', "删除第 " + (setIndex + 1) + " 组") +
-    '<small class="fit-editor-reference" data-fit-reference hidden></small></div>' + drops;
+    '<div class="fit-set drop"><span class="fit-set-no">↳</span><span class="drop-label">递减</span>' +
+    fields(drop,"递减段") + menu('data-delseg="'+key+','+index+'"',"递减段",true)+'</div>').join("");
+  return '<div class="fit-set"><span class="fit-set-no">'+(setIndex+1)+'</span>'+
+    '<button type="button" class="fit-editor-reference" data-fit-reference disabled>—</button>'+
+    fields(set,"第 "+(setIndex+1)+" 组")+menu('data-delset="'+key+'"',"第 "+(setIndex+1)+" 组",false)+'</div>'+drops;
 }
 function fitExRowHTML(ex, i) {
   const sets = (ex.setList || []).map((set,index) => fitSetHTML(set,i,index)).join("");
   return '<div class="fit-ex" data-i="' + i + '"><div class="fit-ex-top">' +
-    '<input type="text" class="fit-ex-name" aria-label="动作名称" placeholder="动作名，如深蹲" value="' + esc(ex.name || "") + '">' +
+    '<span class="editor-muscle"></span><input type="text" class="fit-ex-name" aria-label="动作名称" placeholder="动作名称" value="' + esc(ex.name || "") + '">' +
     '<details class="fit-editor-menu"><summary aria-label="动作操作">⋯</summary>' +
     '<button type="button" class="fit-edit-text" data-del="' + i + '">删除动作</button></details></div>' +
-    window.FitnessUI.setupHTML() + '<div class="fit-editor-columns"><span>组</span><span>次数</span><span>重量（'+weightUnit()+'）</span></div>' +
+    window.FitnessUI.setupHTML() + '<div class="fit-editor-columns"><span>组</span><span>上次</span><span>重量 ('+weightUnit()+')</span><span>次数</span></div>' +
     sets + '<div class="fit-set-tools"><button type="button" class="fit-tool-sm" data-emptyset="' + i + '">＋ 加一组</button>' +
     '<button type="button" class="fit-tool-sm" data-copyset="' + i + '"' + (sets ? "" : " disabled") + '>复制上一组</button></div></div>';
 }
@@ -140,15 +142,34 @@ function refreshFitReferences(onlyRow) {
   const rows = onlyRow ? [onlyRow] : document.querySelectorAll("#fitExList .fit-ex");
   rows.forEach(row => {
     const name = row.querySelector(".fit-ex-name").value;
-    const {actionId} = window.FitnessUI.metadata(row, name);
+    const {actionId,muscle} = window.FitnessUI.metadata(row, name);
+    row.querySelector(".editor-muscle").innerHTML=muscleIcon(muscle);
     const previous = actionId && model.history(history,fitOwner(),actionId,{before:date,exclude:fitEditingId})[0];
     const groups = previous ? previous.exercises.flatMap(ex=>
       model.setsOf(ex).filter(Boolean).map(group=>({group,kind:ex.kind}))) : [];
     row.querySelectorAll("[data-fit-reference]").forEach((item,index) => {
       const prior = groups[index];
-      item.hidden = !prior;
-      item.textContent = prior ? "上次 " + window.FitnessUI.segmentText(prior.group,prior.kind) : "";
-      item.title = prior ? previous.record.date : "";
+      item.disabled = !prior;
+      item.textContent = "—";
+      item.onclick = null;
+      item.removeAttribute("aria-label");
+      item.removeAttribute("title");
+      if (!prior) return;
+      const weight=model.numeric(prior.group.weight);
+      const reps=model.numeric(prior.group.reps);
+      const load=prior.kind==="body"?"自重":weight===null?"—":formatLoad(shownWeight(weight));
+      item.textContent = load+" × "+(reps ?? "—");
+      item.title = previous.record.date;
+      item.setAttribute("aria-label","带入上次 "+window.FitnessUI.segmentText(prior.group,prior.kind));
+      item.onclick=()=>{
+        const group=item.closest(".fit-set");
+        const field=group.querySelector(".fit-wt");
+        field.value=weightInputValue(weight);
+        field.defaultValue=field.value;
+        field.dataset.kilograms=weight ?? "";
+        group.querySelector(".fit-reps").value=reps ?? "";
+        for (const input of group.querySelectorAll("input")) input.dispatchEvent(new Event("input",{bubbles:true}));
+      };
     });
   });
 }
@@ -357,7 +378,7 @@ function fitW(n) {
 }
 function renderFitParts(sel) {
   // 传进来的是整条记录的 parts（可能含「有氧」和旧的「臂」「休息」）：
-  // 有氧单独走开关，休息丢弃，其余不在 FIT_PARTS 里的（如旧的「臂」）作为额外芯片保留，
+  // 有氧单独处理，其他旧版部位保留为可选项。
   // 免得编辑旧记录时它被默默吃掉。
   var arr = (sel || []).slice();
   fitDraftCardio = arr.indexOf(FIT_CARDIO) >= 0;
@@ -373,12 +394,21 @@ function renderFitParts(sel) {
   }
   renderFitCardio();
 }
+function updatePartLabel() {
+  const parts=fitDraftParts.concat(fitDraftCardio ? ["有氧"] : []);
+  byId("chooseParts").textContent=parts.length ? parts.join(" · ") : "选择部位";
+}
+function showParts(open) {
+  byId("editorParts").hidden=!open;
+  byId("chooseParts").setAttribute("aria-expanded",String(open));
+}
+byId("chooseParts").onclick=()=>showParts(byId("editorParts").hidden);
 function renderFitCardio() {
+  updatePartLabel();
   var el = document.getElementById("fitCardio");
   if (!el) return;
   el.classList.toggle("on", !!fitDraftCardio);
   el.setAttribute("aria-pressed", String(!!fitDraftCardio));
-  el.textContent = fitDraftCardio ? "已标记" : "未标记";
 }
 // 计数口径（用户定）：选了部位 → 无氧 +1；勾了有氧 → 有氧 +1。
 // 两样都勾的那天两个数都 +1，但「累计训练」只按记录条数算一次，不会重复。
@@ -418,6 +448,7 @@ function showFitForm(title) {
   const editor = document.getElementById("fitForm");
   document.getElementById("fitEditorTitle").textContent = title;
   fitEditorScroll = document.getElementById("trainingScroll").scrollTop;
+  showParts(!fitEditingId);
   openOverlay("fitForm");
   updateFitEditorViewport();
   editor.querySelector(".fit-editor-body").scrollTop = 0;
@@ -525,6 +556,8 @@ if (document.getElementById("fitParts")) {
     const i = fitDraftParts.indexOf(v);
     if (i >= 0) fitDraftParts.splice(i, 1); else fitDraftParts.push(v);
     p.setAttribute("aria-pressed", String(p.classList.toggle("on")));
+    updatePartLabel();
+    refreshFitReferences();
   });
   const fitCardioEl = document.getElementById("fitCardio");
   if (fitCardioEl) fitCardioEl.addEventListener("click", () => {
@@ -546,6 +579,13 @@ if (document.getElementById("fitParts")) {
   });
   document.getElementById("fitExList").addEventListener("click", e => {
     const t = e.target;
+    const summary=t.closest(".fit-editor-menu summary");
+    if (summary) {
+      const viewport=summary.closest(".fit-editor-body").getBoundingClientRect();
+      const anchor=summary.getBoundingClientRect();
+      summary.parentElement.classList.toggle("open-above",viewport.bottom-anchor.bottom<116 && anchor.top-viewport.top>116);
+      return;
+    }
     // 删整个动作
     const del = t.closest("[data-del]");
     if (del) {
@@ -605,12 +645,19 @@ if (document.getElementById("fitParts")) {
     if (emptySet) {
       fitDraftFromDOM();
       const ex = fitDraftExs[parseInt(emptySet.getAttribute("data-emptyset"), 10)];
-      if (ex) { ex.setList.push({ reps: "", weight: "", drops: [] }); fitPaint(); }
+      if (ex) {
+        ex.setList.push({ reps: "", weight: "", drops: [] });
+        fitPaint();
+        const index=Number(emptySet.dataset.emptyset);
+        byId("fitExList").children[index].querySelectorAll(".fit-set:not(.drop) .fit-wt").item(ex.setList.length-1)?.focus();
+      }
       return;
     }
   });
   document.getElementById("fitCopyLast").addEventListener("click", copyLastFit);
-  document.getElementById("fitAddToggle").addEventListener("click", () => openNewFit());
+  document.getElementById("fitAddToggle").addEventListener("click", () => {
+    openNewFit(byId("fitRecordPanel").hidden ? fitTodayStr() : calendar.selected);
+  });
   document.getElementById("fitCancel").addEventListener("click", () => requestFitClose());
   document.getElementById("fitEditorBack").addEventListener("click", () => requestFitClose());
   window.visualViewport?.addEventListener("resize", updateFitEditorViewport);
@@ -682,6 +729,14 @@ if (document.getElementById("fitParts")) {
       arr.unshift(obj);
     }
     try { saveFit(arr); } catch (_) { saveError("保存失败，请检查设备存储空间后重试。"); return; }
+    if (byId("fitRecordPanel").hidden) {
+      FitnessUI.selectPage("record");
+      fitEditorScroll=0;
+    }
+    if (date !== calendar.selected) {
+      fitEditorScroll = 0;
+      setFitDay(date);
+    }
     closeFitForm();
     renderFitness();
     toast(wasEdit ? "已保存修改" : "已记录训练");

@@ -3,7 +3,7 @@
 var CAL_WEEK = ["一", "二", "三", "四", "五", "六", "日"];
 function fitCalMarks() {
   var base = {}, cardioDay = {};
-  // 已完成的器械训练最显眼；同一天既练无氧又做有氧时按无氧（粉）显示，有氧不会盖掉它
+  // 同一天按优先级展示主标记。
   var rank = { "cal-fit-cardio-plan": 1, "cal-fit-plan": 2, "cal-fit-cardio": 3, "cal-fit": 4 };
   loadFit().forEach(function (x) {
     if (!x || !x.date) return;
@@ -15,12 +15,11 @@ function fitCalMarks() {
       : (cardioOnly ? "cal-fit-cardio-plan" : "cal-fit-plan");
     if (!base[x.date] || rank[cls] > rank[base[x.date]]) base[x.date] = cls;
   });
-  // 粉底那天如果还做了有氧，右下角补一个小绿点：主色说明「去了健身房」，绿点说明「还做了有氧」，
-  // 两条信息都不丢，也不用把格子切成两半。
+  // 同一天还有有氧时，附加有氧圆点。
   var m = {};
   Object.keys(base).forEach(function (d) {
-    var pink = (base[d] === "cal-fit" || base[d] === "cal-fit-plan");
-    m[d] = base[d] + ((pink && cardioDay[d]) ? " cal-has-cardio" : "");
+    var strength = (base[d] === "cal-fit" || base[d] === "cal-fit-plan");
+    m[d] = base[d] + ((strength && cardioDay[d]) ? " cal-has-cardio" : "");
   });
   return m;
 }
@@ -32,6 +31,7 @@ const calendar = {
   selected: fitTodayStr(),
   pickerYear: initialDate.getFullYear(),
   picking: false,
+  expanded: false,
   animate: false,
 };
 
@@ -43,15 +43,24 @@ function calRender() {
   const {year, month, selected, pickerYear, picking, animate} = calendar;
   const today = fitTodayStr();
   const marks = fitCalMarks();
-  const offset = (new Date(year, month, 1).getDay() + 6) % 7;
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  let cells = '<span class="cal-cell cal-blank"></span>'.repeat(offset);
-  for (let day = 1; day <= lastDay; day++) {
-    const date = calendarDate(year, month, day);
+  const monthView = calendar.expanded || picking;
+  const start = new Date(selected+"T12:00:00");
+  if (monthView) start.setDate(1);
+  const offset = (start.getDay()+6)%7;
+  const count = monthView ? new Date(year,month+1,0).getDate() : 7;
+  let cells = monthView ? '<span class="cal-cell cal-blank"></span>'.repeat(offset) : "";
+  if (!monthView) start.setDate(start.getDate()-offset);
+  for (let index=0; index<count; index++) {
+    const day = start.getDate();
+    const date = calendarDate(start.getFullYear(),start.getMonth(),day);
+    start.setDate(day+1);
+    const status = marks[date]?.split(" ")[0];
+    const label = {"cal-fit":"力量已完成", "cal-fit-plan":"计划力量", "cal-fit-cardio":"有氧已完成", "cal-fit-cardio-plan":"计划有氧"}[status];
+    const accessibleDate = [date, date === today && "今天", label, marks[date]?.includes("cal-has-cardio") && "含有氧"].filter(Boolean).join("，");
     const classes = ["cal-cell", marks[date], date === today && "cal-today",
       date === selected && "cal-sel", date === selected && animate && "cal-sel-anim"];
     cells += '<button type="button" class="' + classes.filter(Boolean).join(" ") +
-      '" data-cal-day="' + date + '" aria-label="' + date + '" aria-pressed="' +
+      '" data-cal-day="' + date + '" aria-label="' + accessibleDate + '" aria-pressed="' +
       (date === selected) + '"><i class="cal-num">' + day + '</i></button>';
   }
 
@@ -66,18 +75,20 @@ function calRender() {
       '<button type="button" class="cal-nav" data-cal-year="1" aria-label="下一年">›</button>' +
       '</div><div class="cal-mons">' + months + '</div></div>';
   }
-  const returnToToday = today.slice(0, 7) === calendarDate(year, month, 1).slice(0, 7) ? "" :
-    '<div class="fit-cal-current"><button type="button" class="cal-back" data-cal-today>回到本月</button></div>';
-
-  byId("fitCal").innerHTML = '<div class="cal-head fit-cal-head">' +
-    '<button type="button" class="cal-nav" data-cal-nav="-1" aria-label="上个月">‹</button>' +
-    '<button type="button" class="cal-title" data-cal-pick aria-expanded="' + picking + '">' +
-    year + '年' + (month + 1) + '月</button>' +
-    '<div class="fit-cal-actions"><button type="button" class="cal-nav fit-cal-help" data-fit-cal-help ' +
-    'aria-label="日历标记说明" aria-haspopup="dialog" aria-controls="fitCalHelpView"><span aria-hidden="true">?</span></button>' +
-    '<button type="button" class="cal-nav" data-cal-nav="1" aria-label="下个月">›</button></div></div>' +
-    picker + '<div class="cal-week">' + CAL_WEEK.map(day => '<span>' + day + '</span>').join("") +
-    '</div><div class="cal-grid">' + cells + '</div>' + returnToToday + fitDayDetailHTML(selected);
+  const period = monthView ? "月" : "周";
+  const toggle = '<button type="button" class="cal-title" data-cal-expand aria-expanded="'+monthView+'">'+
+    (year===new Date().getFullYear()?"":year+'年')+(month+1)+'月<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+  const arrow = (dir,label,path) => '<button type="button" class="cal-nav" data-cal-nav="'+dir+
+    '" aria-label="'+label+period+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg></button>';
+  byId("calendarControls").innerHTML=arrow(-1,"上一","m15 6-6 6 6 6")+toggle+arrow(1,"下一","m9 6 6 6-6 6");
+  const controls = selected===today ? "" : '<button type="button" class="cal-back" data-cal-today>回到今天</button>';
+  const tools = monthView ? '<div class="calendar-tools">'+
+    '<button type="button" data-cal-pick aria-expanded="'+picking+'">'+(picking?"返回日期":"选择年月")+'</button>'+
+    '<button type="button" data-fit-cal-help aria-haspopup="dialog" aria-controls="fitCalHelpView">标记说明</button></div>' : "";
+  const days = '<div class="cal-week">'+CAL_WEEK.map((day,index)=>'<span class="'+(!monthView && index===offset?"selected-day":"")+'">'+day+'</span>').join("")+
+    '</div><div class="cal-grid">'+cells+'</div>';
+  byId("fitCal").innerHTML = '<div class="calendar-days'+(monthView?" month-view":" week-view")+'">'+
+    (picking?picker:days)+'</div>'+(monthView || selected!==today ? controls : "")+tools+fitDayDetailHTML(selected);
   calendar.animate = false;
 }
 
@@ -88,6 +99,18 @@ async function calGuardLeave(date) {
   return true;
 }
 
+byId("calendarControls").addEventListener("click",event=>{
+  const trigger=event.target.closest("button");
+  if (!trigger) return;
+  if (trigger.dataset.calNav) moveCalendar(Number(trigger.dataset.calNav));
+  else {
+    calendar.expanded = !calendar.expanded;
+    calendar.picking = false;
+    calRender();
+  }
+  byId("trainingScroll").scrollTop=0;
+});
+
 byId("fitCal").addEventListener("click", async event => {
   const target = event.target.closest("button");
   if (!target) return;
@@ -96,101 +119,143 @@ byId("fitCal").addEventListener("click", async event => {
     openOverlay("fitCalHelpView");
     return;
   }
-  const {calNav, calYear, calMon, calDay, fitEdit, fitNew} = target.dataset;
-  if (calYear) {
+  const {calYear, calMon, calDay, fitEdit} = target.dataset;
+  if (target.matches("[data-start-log]")) {
+    openNewFit(calendar.selected);
+  } else if (calYear) {
     calendar.pickerYear += Number(calYear);
     calRender();
   } else if (target.matches("[data-cal-pick]")) {
     calendar.picking = !calendar.picking;
     calendar.pickerYear = calendar.year;
     calRender();
-    byId("fitCal").querySelector("[data-cal-pick]").focus();
   } else if (fitEdit) {
     if (await fitConfirmDiscard("重新打开这条记录")) openFitEdit(fitEdit);
-  } else if (fitNew) {
-    if (await fitConfirmDiscard("记录这一天")) openNewFit(fitNew);
   } else {
-    let selected = calDay;
-    if (calNav) {
-      const month = new Date(calendar.year, calendar.month + Number(calNav), 1);
-      selected = calendarDate(month.getFullYear(), month.getMonth(), 1);
-    } else if (calMon !== undefined) {
-      selected = calendarDate(calendar.pickerYear, Number(calMon), 1);
-    } else if (target.matches("[data-cal-today]")) {
-      selected = fitTodayStr();
-    }
-    if (!selected || !await calGuardLeave(selected)) return;
-    if (calDay) {
-      calendar.selected = selected;
-      calendar.animate = true;
-      calRender();
-    } else if (target.matches("[data-cal-today]")) {
-      const [year,month] = selected.split("-").map(Number);
-      Object.assign(calendar,{year,month:month-1,pickerYear:year,selected,animate:true});
-      calRender();
-    } else if (calNav) {
-      const [year,month] = selected.split("-").map(Number);
-      Object.assign(calendar,{year,month:month-1,selected});
-      calRender();
-    } else {
-      setFitDay(selected);
-    }
-    if (calDay) byId("fitCal").querySelector('[data-cal-day="' + selected + '"]')?.focus({preventScroll:true});
+    let next = calDay;
+    if (calMon !== undefined) next = calendarDate(calendar.pickerYear, Number(calMon), 1);
+    if (target.matches("[data-cal-today]")) next = fitTodayStr();
+    if (!next || !await calGuardLeave(next)) return;
+    if (calMon === undefined) calendar.expanded = false;
+    setFitDay(next);
+    byId("trainingScroll").scrollTop=0;
+    byId("fitCal").querySelector(".cal-sel")?.focus({preventScroll:true});
   }
 });
+
+function moveCalendar(direction) {
+  const next = new Date(calendar.selected+"T12:00:00");
+  if (calendar.expanded) next.setMonth(next.getMonth()+direction,1);
+  else next.setDate(next.getDate()+7*direction);
+  setFitDay(calendarDate(next.getFullYear(),next.getMonth(),next.getDate()));
+}
+
+let calendarTouch;
+byId("fitCal").addEventListener("touchstart",event=>{
+  calendarTouch = event.touches.length===1 && event.target.closest(".calendar-days") && !calendar.picking
+    ? event.touches[0] : null;
+},{passive:true});
+byId("fitCal").addEventListener("touchend",event=>{
+  if (!calendarTouch) return;
+  const dx=event.changedTouches[0].clientX-calendarTouch.clientX;
+  const dy=event.changedTouches[0].clientY-calendarTouch.clientY;
+  calendarTouch=null;
+  if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*2) moveCalendar(dx<0?1:-1);
+},{passive:true});
 
 byId("fitCalHelpClose").onclick = () => closeOverlay("fitCalHelpView");
 byId("fitCalHelpView").onclick = event => {
   if (event.target === event.currentTarget) closeOverlay("fitCalHelpView");
 };
 
-function fitDayDetailHTML(ds) {
-  const model=window.FitnessModel;
-  const records=loadFit().filter(record=>record?.date===ds);
-  const date=new Date(ds+"T00:00:00");
-  const dateLabel=(date.getMonth()+1)+"月"+date.getDate()+"日　周"+"日一二三四五六"[date.getDay()];
-  const num=value=>Number(value).toLocaleString("zh-CN",{maximumFractionDigits:2});
-  if (!records.length) {
-    return '<div class="cal-detail"><div class="cd-head"><time class="cd-date" datetime="'+esc(ds)+'">'+
-      esc(dateLabel)+'</time></div><div class="cd-actions"><button type="button" class="cd-btn" data-fit-new="'+esc(ds)+
-      '">＋ 记录这天</button></div></div>';
-  }
+function muscleIcon(part) {
+  const zones = {胸:"pecs", 背:"lats", 肩:"delts", 二头:"arms", 三头:"triceps", 臂:"arms", 腿:"quads", 核心:"abs"};
+  const zone = Object.hasOwn(zones,part) ? zones[part] : "";
+  const side = part==="腿" ? "legs" : ["背","三头"].includes(part) ? "back" : "front";
+  const symbol = zone ? "body-"+side : "icon-dumbbell";
+  return '<span aria-hidden="true" class="muscle-art '+zone+'"><svg class="'+(zone?"body-diagram":"")+'"><use href="#'+symbol+'"/></svg></span>';
+}
 
-  function groupLabel(group,kind) {
-    const reps=model.numeric(group.reps), weight=model.numeric(group.weight);
-    const count=reps===null?"":num(reps);
-    if (kind==="body" || weight===null) return count?count+"次":"—";
-    const load=(kind==="assist"?"辅助 ":"")+num(shownWeight(weight))+weightUnit();
-    return count?count+"×"+load:load;
-  }
-  return '<div class="cal-detail fit-session-list">'+records.map(record=>{
+function readableDate(value) {
+  const date = new Date(value+"T12:00:00");
+  const label = (date.getMonth()+1)+"月"+date.getDate()+"日";
+  return value===fitTodayStr() ? "今天" : label+" 周"+"日一二三四五六"[date.getDay()];
+}
+
+function emptyDay(date, all) {
+  const completed = all.filter(row=>row?.done && /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+  const recent = [...new Set(completed.map(row=>row.date))].sort().reverse().slice(0,3);
+  const links = recent.map(value=>{
+    const sessions = completed.filter(row=>row.date===value);
+    const names = sessions.flatMap(row=>[
+      ...(row.exercises || []).map(ex=>ex.name), ...(row.cardio || []).map(item=>item.name || item.type)
+    ]).filter(Boolean);
+    return '<button type="button" class="recent-day" data-cal-day="'+value+'">'+
+      muscleIcon(sessions[0].parts?.[0])+'<span>'+esc(names.slice(0,2).join("、") || "训练记录")+
+      '<time>'+value+'</time></span><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-next"/></svg></button>';
+  }).join("");
+  return '<section class="cal-detail empty-session"><div class="workout-cover">'+
+    '<time>'+readableDate(date)+'</time><h2>'+(all.length?"还没有训练":"第一次训练")+'</h2>'+
+    '<button type="button" class="start-log" data-start-log>＋ 开始记录</button></div>'+
+    (links?'<h3 class="recent-label">最近训练</h3>'+links:"")+'</section>';
+}
+
+const formatLoad = value=>Number(value).toLocaleString("zh-CN",{maximumFractionDigits:2});
+
+function sessionSet(group, kind, index) {
+  const weight=FitnessModel.numeric(group.weight);
+  const reps=FitnessModel.numeric(group.reps);
+  const amount=kind==="body"?"自重":weight===null?"—":
+    (kind==="assist"?"辅助 ":"")+formatLoad(shownWeight(weight))+" "+weightUnit();
+  return '<span class="set-line'+(index?"":" is-drop")+'"><small>'+(index?"第 "+index+" 组":"递减")+
+    '</small><b>'+esc(amount)+'</b><span>'+(reps===null?"—":formatLoad(reps)+" 次")+'</span></span>';
+}
+
+function sessionExercise(exercise, mine, muscle) {
+  const sets=FitnessModel.setsOf(exercise).filter(Boolean);
+  const name=esc(exercise.name || "动作");
+  const title=muscleIcon(muscle)+'<span class="movement-name">'+name+'</span>';
+  const head=mine && exercise.name
+    ? '<button type="button" class="fit-session-action" data-open-action="'+esc(FitnessModel.idOf(exercise))+'">'+title+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-next"/></svg></button>'
+    : '<div class="fit-session-action">'+title+'</div>';
+  const lines=sets.map((set,index)=>sessionSet(set,exercise.kind,index+1)+
+    (set.drops || []).filter(Boolean).map(drop=>sessionSet(drop,exercise.kind)).join("")).join("");
+  const longValue=sets.some(set=>[set,...(set.drops || [])].some(group=>
+    group && (exercise.kind==="assist" || formatLoad(shownWeight(group.weight)).length>5 || String(group.reps ?? "").length>4)));
+  const count=sets.reduce((n,set)=>n+1+(set.drops || []).filter(Boolean).length,0);
+  const dense=longValue || count>3;
+  return '<section class="fit-session-exercise">'+head+'<div class="fit-session-sets'+(dense?" dense":"")+'">'+lines+'</div></section>';
+}
+
+function fitDayDetailHTML(date) {
+  const all=loadFit();
+  const records=all.filter(row=>row?.date===date);
+  if (!records.length) return emptyDay(date,all);
+  const resolveMuscle=FitnessModel.muscleResolver(all,fitOwner());
+  const sessions=records.map(record=>{
     const mine=fitMine(record);
-    const parts=(record.parts || []).filter(part=>part!==FIT_CARDIO).map(part=>'<span class="fit-tag">'+esc(part)+'</span>');
-    if (fitHasCardioRecord(record)) parts.push('<span class="fit-tag fit-tag-cardio">有氧</span>');
-    const exercises=(record.exercises || []).filter(exercise=>model.setsOf(exercise).some(Boolean));
-    const total=model.measure(exercises);
-    const summary=[exercises.length+"个动作",total.sets+"组"];
-    if (total.reps!==null) summary.push(num(total.reps)+"次");
-    const rows=exercises.map(exercise=>{
-      const sets=model.setsOf(exercise).filter(Boolean);
-      const name=esc(exercise.name || "动作");
-      const count='<span class="fit-session-count">'+sets.length+'组'+(mine && exercise.name?' <span aria-hidden="true">›</span>':'')+'</span>';
-      const head=mine && exercise.name
-        ? '<button type="button" class="fit-session-action" data-open-action="'+esc(model.idOf(exercise))+'"><span>'+name+'</span>'+count+'</button>'
-        : '<div class="fit-session-action"><span>'+name+'</span>'+count+'</div>';
-      return '<div class="fit-session-exercise">'+head+'<div class="fit-session-sets">'+sets.map(set=>
-        '<span>'+esc(groupLabel(set,exercise.kind))+((set.drops || []).filter(Boolean).map(drop=>
-          '<span class="fit-session-drop"> → '+esc(groupLabel(drop,exercise.kind))+'</span>').join(""))+'</span>').join("")+'</div></div>';
-    }).join("");
-    return '<article class="fit-session"><header><div class="fit-session-top"><time datetime="'+esc(ds)+'">'+esc(dateLabel)+
-      '</time><span class="fit-session-status '+(record.done?"is-done":"")+'">'+(record.done?"已完成":"计划中")+'</span></div>'+
-      '<div class="fit-session-top"><div class="fit-session-parts">'+parts.join("")+'</div>'+
-      (mine?'<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">编辑</button>':"")+'</div>'+
-      (exercises.length?'<div class="fit-session-total">'+summary.map(value=>'<span>'+value+'</span>').join(" ")+'</div>':"")+
-      (total.volume===null?"":'<div class="fit-session-volume">已记录负重容量 <strong>'+num(shownWeight(total.volume))+' '+weightUnit()+'</strong></div>')+
-      '</header>'+(rows?'<div class="fit-session-exercises">'+rows+'</div>':"")+
-      window.FitnessUI.cardioSummary(record.cardio)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
-  }).join("")+'</div>';
+    const parts=(record.parts || []).filter(part=>part!==FIT_CARDIO);
+    if (fitHasCardioRecord(record)) parts.push("有氧");
+    const exercises=(record.exercises || []).filter(ex=>FitnessModel.setsOf(ex).some(Boolean));
+    const total=FitnessModel.measure(exercises);
+    const summary=[];
+    if (exercises.length) summary.push(exercises.length+" 个动作",total.sets+" 组");
+    if (total.reps!==null) summary.push(formatLoad(total.reps)+" 次");
+    const volume=total.volume===null ? "" : formatLoad(shownWeight(total.volume));
+    const title=volume ? '<span class="cover-label">训练容量</span><strong class="volume'+(volume.length>7?' compact':'')+'">'+
+      volume+' <small>'+weightUnit()+'</small></strong>' : '<h2>'+esc(parts.join(" · ") || "训练记录")+'</h2>';
+    const heading='<div class="session-label"><time datetime="'+date+'">'+readableDate(date)+'</time>'+
+      '<span class="session-state'+(record.done?" done":"")+'">'+(record.done?"已完成":"计划中")+'</span>'+
+      (mine?'<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15Z"/></svg>编辑</button>':"")+'</div>';
+    const rows=exercises.map(ex=>sessionExercise(ex,mine,resolveMuscle(ex))).join("");
+    return '<article class="fit-session"><header class="workout-cover">'+heading+title+
+      '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div></header>'+
+      (volume && parts.length?'<h3 class="session-parts">'+esc(parts.join(" / "))+'</h3>':"")+
+      rows+FitnessUI.cardioSummary(record.cardio)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
+  });
+  return '<div class="cal-detail fit-session-list">'+sessions.join("")+'</div>';
 }
 
 renderFitness();

@@ -126,10 +126,18 @@ window.trainingBack = function () {
   }
   if (window.FitnessUI.closeSelect(true)) return true;
   const top = layers.at(-1)?.layer;
-  if (top?.id === "fitForm") requestFitClose();
+  if (top?.id === "fitForm") {
+    const menu=top.querySelector(".fit-editor-menu[open]");
+    if (menu) menu.open=false;
+    else requestFitClose();
+  }
   else if (top) closeOverlay(top.id);
   else if (byId("fitRecordPanel").hidden) window.FitnessUI.selectPage("record");
-  else return false;
+  else if (calendar.picking || calendar.expanded) {
+    if (calendar.picking) calendar.picking = false;
+    else calendar.expanded = false;
+    calRender();
+  } else return false;
   return true;
 };
 

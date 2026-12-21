@@ -111,7 +111,7 @@
       const values=Object.entries(M.cardioValues(item)).filter(([key])=>M.cardioFields[key]).map(([key,value])=>{
         const [label,unit]=M.cardioFields[key];return label+" "+(typeof value==="number"?number(value):value)+(unit?" "+unit:"");
       });
-      return '<div class="fit-hint">'+esc([cardioName(item),...values].join(" · "))+'</div>';
+      return '<div class="session-cardio"><strong>'+esc(cardioName(item))+'</strong><span>'+esc(values.join(" · "))+'</span></div>';
     }).join("");
   }
 
@@ -123,7 +123,10 @@
     closeSelect();
     if (next!=="stats") statsPlot?.disconnect();
     page=next;
-    for (const tab of byId("fitSubTabs").querySelectorAll("button")) {
+    byId("calendarControls").hidden=page!=="record";
+    byId("screenTitle").textContent=({record:"训练日记",history:"动作库",stats:"数据统计",mine:"我的"})[page];
+    byId("screenTitle").parentElement.dataset.screen=page;
+    for (const tab of byId("fitSubTabs").querySelectorAll("[data-fit-page]")) {
       const selected=tab.dataset.fitPage===page;
       tab.setAttribute("aria-pressed",String(selected));
       if (selected) tab.setAttribute("aria-current","page");
@@ -145,8 +148,8 @@
   const recentTrendPoints=12;
   let trendRows=[], trendKeys=[], trendView={}, trendResize;
   let statsMetric="sets", statsReport, statsDetail="", statsView={}, statsPlot, statsDetailPlot;
-  const statsLabels={sessions:["训练总场次","场"],strength:["无氧场次","场"],cardio:["有氧场次","场"],
-    sets:["主组数","组"],reps:["已记录次数","次"],volume:["已记录容量","kg"]};
+  const statsLabels={sessions:["训练总场次","场"],strength:["力量训练","场"],cardio:["有氧训练","场"],
+    sets:["主组数","组"],reps:["总次数","次"],volume:["训练容量","kg"]};
   const statsTrends=["sets","volume"];
   const dateOfDay=day=>new Date(day*dayMs).toISOString().slice(0,10);
 
@@ -267,6 +270,8 @@
       svg.innerHTML='<defs><clipPath id="'+clipId+'"><rect x="'+(left-5)+'" y="'+(top-6)+'" width="'+(inner+10)+
         '" height="'+(bottom-top+12)+'"/></clipPath></defs><text class="fit-trend-axis-unit" x="'+(left-7)+'" y="10" text-anchor="end">'+esc(unit)+'</text>'+
         horizontal+vertical+'<g clip-path="url(#'+clipId+')">'+
+        '<polygon class="trend-shade" points="'+x(segment[0].day)+','+bottom+' '+
+          segment.map(point=>x(point.day)+","+y(point.value)).join(" ")+' '+x(segment.at(-1).day)+','+bottom+'"/>'+
         '<polyline class="fit-trend-line" points="'+segment.map(point=>x(point.day)+","+y(point.value)).join(" ")+'"/>'+
         (selectionVisible?'<path class="fit-trend-guide" d="M'+x(selected.day)+' '+top+'V'+bottom+'"/>':"")+
         visibleCoords.map(point=>'<circle data-fit-trend-point="'+point.index+'" cx="'+point.x+'" cy="'+point.y+
@@ -373,8 +378,14 @@
     const entries=catalog().map(item=>({...item,pending:pending.get(item.id)||0,last:latest.get(item.id)||"",muscle:item.defaults?.muscle ?? (lastMuscle.get(item.id) || item.recent?.muscle || "")}));
     entries.sort((a,b)=>b.last.localeCompare(a.last));
     const selected=entries.filter(item=>(!part || (part==="unassigned"?!item.muscle:item.muscle===part)) && M.canonical([item.name,...item.aliases].join(" ")).includes(M.canonical(query)));
-    return selected.length?selected.map(item=>'<button type="button" class="fit-history-link" data-open-action="'+esc(item.id)+'"'+(item.pending?' data-fit-pending':'')+'><span>'+
-      esc(item.name)+'</span><small>'+esc((item.muscle?item.muscle+" · ":"")+(item.pending ? item.pending+" 组待归类 · " : "")+(item.last || "暂无已完成记录"))+' ›</small></button>').join(""):'<p class="fit-hint">没有符合条件的动作</p>';
+    function actionSubtitle(item) {
+      const values=[item.muscle,item.pending ? item.pending+" 组待归类" : "",item.last].filter(Boolean);
+      return values.length ? '<small>'+esc(values.join(" · "))+'</small>' : "";
+    }
+    return selected.length?selected.map(item=>'<button type="button" class="fit-history-link" data-open-action="'+esc(item.id)+'"'+(item.pending?' data-fit-pending':'')+'>'+muscleIcon(item.muscle)+'<span class="action-copy">'+
+      esc(item.name)+actionSubtitle(item)+
+      '</span><span class="fit-row-next" aria-hidden="true">›</span></button>').join(""):'<p class="fit-hint">'+
+      (query || part?"没有匹配的动作":"还没有动作")+'</p>';
   }
   function seriesLabel(exercise) {
     return historyLabel("kind",M.recordedKind(exercise.kind))+" · "+historyLabel("basis",M.recordedBasis(exercise.basis));
@@ -680,7 +691,7 @@
       flatOptions([...choices].map(([key,ex])=>[key,seriesLabel(ex)]),series)+
       '</select></label></div><p class="fit-hint">按负重类型和填写方式分开查看。</p>':"";
     const defaults=actionValues(item);
-    panel.innerHTML='<div class="fit-detail-title"><h2>'+esc(item.name)+'</h2>'+
+    panel.innerHTML='<div class="fit-detail-title">'+muscleIcon(defaults.muscle)+'<h2>'+esc(item.name)+'</h2>'+
       '<button type="button" class="fit-icon-button" data-open-fit-settings aria-label="动作设置">'+gearIcon+'</button></div>'+
       '<p class="fit-hint">最近训练 '+esc(all[0]?.record.date || "—")+'</p>'+
       '<div class="fit-detail-tags">'+(defaults.muscle?'<span>'+esc(muscleLabel(defaults.muscle))+'</span>':"")+
@@ -711,7 +722,7 @@
 
   function statsToolbar() {
     const {preset,start,end}=filters.stats;
-    return '<div class="fit-stats-toolbar"><div class="fit-trend-head"><h3>训练统计</h3>'+
+    return '<div class="fit-stats-toolbar"><div class="fit-trend-head"><h3>训练概况</h3>'+
       '<div class="fit-trend-controls"><select aria-label="日期范围" data-range="stats">'+
       flatOptions(ranges.map(([key,label])=>[key,key==="all"?"全部时间":label]),preset)+'</select></div></div>'+
       '<div class="fit-options fit-stats-custom"'+(preset==="custom"?"":" hidden")+'>'+
@@ -756,7 +767,7 @@
         '<small>'+(unknown?"待归类":sessions+' 场 · '+distanceText(last,today))+'</small><span aria-hidden="true">›</span></button>';
     }).join("");
     return '<section class="fit-section fit-stats-section"><h3>肌群组数</h3>'+
-      '<p class="fit-hint">按主要肌群统计主组。场次也纳入当天部位标签。</p><div class="fit-stats-muscles">'+items+'</div>'+
+      '<div class="fit-stats-muscles">'+items+'</div>'+
       '<button type="button" class="fit-history-link pressable" data-stats-detail="cardio"><span>有氧</span><small>'+
       '距上次 '+distanceText(report.cardioLast,today)+' ›</small></button></section>';
   }
@@ -787,13 +798,12 @@
       return;
     }
     statsReport=M.summarize(records(),owner(),[start,end],today);
-    box.innerHTML='<p class="fit-stats-context">距上次训练 '+distanceText(statsReport.last,today)+
-      '<small>（全部历史，截至今天）</small></p>'+
-      statCards(statsReport)+
-      '<section class="fit-section fit-trend fit-stats-section"><div class="fit-trend-head"><h3>训练趋势</h3>'+
+    const lastTraining = statsReport.last === today ? "今天" : statsReport.last;
+    box.innerHTML=(lastTraining ? '<p class="fit-stats-context">最近训练　'+esc(lastTraining)+'</p>' : "")+
+      '<section class="fit-section fit-trend fit-stats-section stats-graph"><div class="fit-trend-head"><h3>训练趋势</h3>'+
       '<div class="fit-trend-controls"><select aria-label="趋势指标" data-stats-metric>'+
       flatOptions(statsTrends.map(key=>[key,statsLabels[key][0]]),statsMetric)+'</select></div></div>'+
-      '<div id="fitStatsTrend"></div></section>'+muscleCards(statsReport,today);
+      '<div id="fitStatsTrend"></div></section>'+statCards(statsReport)+muscleCards(statsReport,today);
     renderStatsTrend();
     if (statsDetail && !byId("fitStatsView").classList.contains("closing")) renderStatsDetail();
   }
@@ -868,11 +878,11 @@
     const panel=byId("fitStatsContent");
     panel.innerHTML='<h2 id="fitStatsDetailTitle">'+esc(title)+'</h2><p class="fit-hint">'+esc(statsRangeLabel())+'</p>'+
       '<dl class="fit-stats-detail-metrics">'+metrics+'</dl>'+
-      (focused||cardio?'<section class="fit-section fit-trend"><h3>'+(cardio?"有氧场次趋势":"主组趋势")+
+      (focused||cardio?'<section class="fit-section fit-trend"><h3>'+(cardio?"有氧训练趋势":"主组趋势")+
         '</h3><div id="fitStatsDetailTrend"></div></section>':"")+related+
       '<section class="fit-section"><h3>训练明细（'+count+' 场）</h3>'+statsRecordList(rows,summary,cardio)+'</section>';
     if (focused || cardio) statsDetailPlot=statsChart(byId("fitStatsDetailTrend"),rows,cardio?()=>1:areaSets,
-      cardio?"有氧场次":"主组数",cardio?"场":"组",{},
+      cardio?"有氧训练":"主组数",cardio?"场":"组",{},
       "所选范围没有符合条件的已完成训练。");
   }
 
@@ -900,8 +910,7 @@
         '<select data-fit-part-filter aria-label="训练部位">'+
         flatOptions([["","全部部位"],...M.muscles.map(name=>[name,name]),["unassigned","未分类"]],part)+
         '</select>'+
-        '<button type="button" class="fit-link fit-library-add pressable" data-add-action aria-label="添加动作">'+
-          '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'+
+        '<button type="button" class="fit-link fit-library-add pressable" data-add-action aria-label="添加动作">新建动作'+
         '</button></div><div id="fitActionList"></div>';
       byId("fitActionList").innerHTML=listHTML();
     } else if (page==="stats") renderStats();
