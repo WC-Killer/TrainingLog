@@ -54,11 +54,19 @@ function choiceList(name, choices, current) {
     (value===current?" checked":"")+'><span>'+esc(label)+'</span></label>').join("") + '</div>';
 }
 
+function appearanceOptions() {
+  const radio=(name,value,selected)=>'<input type="radio" name="'+name+'" value="'+value+'"'+(selected===value?" checked":"")+'>';
+  const modesHTML=Object.entries(modes).map(([id,name])=>'<label>'+radio("mode",id,currentMode())+'<span>'+name+'</span></label>').join("");
+  const themesHTML=Object.entries(themes).map(([id,name])=>
+    '<label class="palette-row" data-palette="'+id+'">'+
+    '<span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i><b>＋</b></span>'+
+    '<span class="palette-name">'+name+'</span>'+radio("theme",id,preferences.theme)+'</label>').join("");
+  return '<h3>显示模式</h3><div class="mode-switch">'+modesHTML+'</div><h3>主题颜色</h3><div class="palette-list">'+themesHTML+'</div>';
+}
 const panels = {
   appearance: {
     title: "外观设置",
-    render: () => '<h3>主题颜色</h3>'+choiceList("theme",themes,preferences.theme)+
-      '<h3>深色模式</h3>'+choiceList("mode",modes,currentMode()),
+    render: appearanceOptions,
   },
   units: {
     title: "重量单位",
@@ -75,12 +83,12 @@ const panels = {
   help: {
     title: "使用帮助",
     render: () => '<div class="card"><h3>记录一次训练</h3><p>点底部的加号记录训练。点顶部月份展开日历。</p>'+
-      '<h3>查看动作和趋势</h3><p>在动作库点开动作看历史，在统计中选择日期范围。</p>'+
+      '<h3>查看动作和趋势</h3><p>在动作库按部位和器械找动作，点开看要领和历史。记录训练时可从动作库一次选多个动作。</p>'+
       '<h3>保存数据</h3><p>换手机前，在「数据备份与恢复」导出备份。</p></div>',
   },
   about: {
     title: "关于应用",
-    render: () => '<div class="card mine-identity"><img src="icon.png" width="56" height="56" alt="">'+
+    render: () => '<div class="card mine-identity"><svg class="app-mark" aria-hidden="true"><use href="#brand"/></svg>'+
       '<div><h2>训练日记</h2><p>版本 '+esc(versionName)+'</p></div></div>'+
       '<div class="card"><p>用于记录力量和有氧训练。训练记录和动作资料保存在本机。</p></div>',
   },

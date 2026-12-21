@@ -6,7 +6,7 @@
   const number = value => value == null ? "—" : Number(value).toLocaleString("zh-CN",{maximumFractionDigits:2});
   const detailMetric=([label,value,unit])=>'<div class="fit-detail-metric"><dt>'+esc(label)+'</dt><dd>'+
     number(shownWeight(value,unit))+(value==null||!unit?"":' <small>'+esc(shownUnit(unit))+'</small>')+'</dd></div>';
-  let api, page="record", activeId="", series="", trend="maxWeight", query="", part="";
+  let api, page="record", activeId="", series="", trend="maxWeight";
   const filters={stats:{preset:"all",start:"",end:""},detail:{preset:"all",start:"",end:""}};
   const drafts=new WeakMap();
   const settingsFields={kind:["负重类型",Object.entries(M.kinds),"load"],
@@ -18,8 +18,13 @@
   function esc(value) { return api.esc(value); }
   const records=()=>api.records();
   const owner=()=>api.owner();
-  const catalog=()=>M.catalogue(records(),owner(),api.profiles());
-  function matches(name) { return catalog().filter(item=>[...item.aliases].some(alias=>M.canonical(alias)===M.canonical(name))); }
+  const catalog=()=>ExerciseBook.merge(M.catalogue(records(),owner(),api.profiles()));
+  function matches(name) {
+    const items=catalog().filter(item=>!item.guide?.cardio);
+    const match=alias=>M.canonical(alias)===M.canonical(name);
+    const direct=items.filter(item=>[...item.aliases].some(match));
+    return direct.length?direct:items.filter(item=>item.guide&&[item.guide.name,...item.guide.aliases].some(match));
+  }
   function settingsHTML(settings,prefix) {
     return Object.entries(settingsFields).map(([key,[title,options,fallback]])=>
       '<label>'+title+'<select name="'+key+'" data-'+prefix+'-'+key+'>'+
@@ -36,7 +41,7 @@
     const matched=matches(name);
     const titled=matched.filter(item=>M.canonical(item.name)===key);
     const source=titled.length===1?titled[0]:matched.length===1?matched[0]:null;
-    const preset=source?.defaults || source?.recent;
+    const preset=source?.defaults || source?.recent || source?.guide?.defaults;
     return {
       actionId:source?.id || (matched.length>1?"unmatched:"+key:M.legacyId(name)),
       kind:M.weightKind(preset?.kind),basis:M.weightBasis(preset?.basis),muscle:preset?.muscle || "",
@@ -363,10 +368,35 @@
     return resize;
   }
 
-  function listHTML() {
-    const pending=M.summarize(records(),owner()).unassignedActions;
-    const latest=new Map(), lastMuscle=new Map(), resolve=M.muscleResolver(records(),owner());
-    for (const record of records()) if (record.done && M.ownedBy(record,owner())) {
+  const equipment=[...new Set(ExerciseBook.guides.map(g=>g.gear))];
+  const state=()=>({query:"",part:"",gear:"",mine:false,selection:new Map()});
+  const library=state();
+  let picker;
+  function toolsHTML(s, picking=false) {
+    const options=[["","全部部位"],...M.muscles.concat("有氧").map(name=>[name,name]),["unassigned","未分类"]];
+    const gears=[["","全部器械"],...equipment.map(g=>[g,g])];
+    return '<div class="fit-library-tools">'+
+      '<div class="fit-library-search" role="search">'+
+      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'+
+      '<input type="search" '+(picking?'data-picker-query':'data-fit-search')+' aria-label="搜索动作" placeholder="搜索动作、肌群、器械" value="'+esc(s.query)+'">'+
+      '<button type="button" class="fit-library-clear" aria-label="清除搜索" data-fit-clear-search>×</button></div>'+
+      '<select data-fit-part-filter aria-label="训练部位">'+flatOptions(options,s.part)+'</select>'+
+      '<select data-gear aria-label="器械">'+flatOptions(gears,s.gear)+'</select>'+
+      '<button type="button" class="fit-link mine-only" aria-pressed="'+s.mine+'" data-personal>我的动作</button></div>';
+  }
+  function entries() {
+    const list=records(), user=owner();
+    const pending=M.summarize(list,user).unassignedActions;
+    const latest=new Map(), lastMuscle=new Map(), resolve=M.muscleResolver(list,user);
+    const aerobicNames=new Set();
+    for (const record of list) if (M.ownedBy(record,user)) {
+      for (const project of record.cardio || []) {
+        const name=cardioName(project);
+        aerobicNames.add(name);
+        const id="aerobic:"+name;
+        if(record.done&&record.date>(latest.get(id)||"")) latest.set(id,record.date);
+      }
+      if(!record.done) continue;
       for (const exercise of record.exercises || []) {
         const id=M.idOf(exercise);
         if (record.date>(latest.get(id)||"")) {
@@ -375,17 +405,113 @@
         }
       }
     }
-    const entries=catalog().map(item=>({...item,pending:pending.get(item.id)||0,last:latest.get(item.id)||"",muscle:item.defaults?.muscle ?? (lastMuscle.get(item.id) || item.recent?.muscle || "")}));
-    entries.sort((a,b)=>b.last.localeCompare(a.last));
-    const selected=entries.filter(item=>(!part || (part==="unassigned"?!item.muscle:item.muscle===part)) && M.canonical([item.name,...item.aliases].join(" ")).includes(M.canonical(query)));
-    function actionSubtitle(item) {
-      const values=[item.muscle,item.pending ? item.pending+" 组待归类" : "",item.last].filter(Boolean);
-      return values.length ? '<small>'+esc(values.join(" · "))+'</small>' : "";
+    const items=catalog().map(item=>({...item,personal:item.personal||(item.guide?.cardio&&aerobicNames.has(item.name)),pending:pending.get(item.id)||0,last:latest.get(item.id)||"",
+      muscle:item.defaults?.muscle ?? (lastMuscle.get(item.id) || item.recent?.muscle || item.guide?.muscle || "")}));
+    return items.sort((a,b)=>b.last.localeCompare(a.last)||Number(!!b.personal)-Number(!!a.personal));
+  }
+  function listHTML(s,picking=false) {
+    const selected=s.items.filter(item=>(!s.mine||item.personal) &&
+      (!s.part || (s.part==="unassigned"?!item.muscle:item.muscle===s.part)) &&
+      (!s.gear || item.guide?.gear===s.gear) && (!s.query || ExerciseBook.search(item,s.query)));
+    if(s.query) {
+      const exact=item=>M.canonical(item.name)===M.canonical(s.query);
+      selected.sort((a,b)=>Number(exact(b))-Number(exact(a)));
     }
-    return selected.length?selected.map(item=>'<button type="button" class="fit-history-link" data-open-action="'+esc(item.id)+'"'+(item.pending?' data-fit-pending':'')+'>'+muscleIcon(item.muscle)+'<span class="action-copy">'+
-      esc(item.name)+actionSubtitle(item)+
-      '</span><span class="fit-row-next" aria-hidden="true">›</span></button>').join(""):'<p class="fit-hint">'+
-      (query || part?"没有匹配的动作":"还没有动作")+'</p>';
+    const header='<div class="book-count"><span>'+selected.length+' 个动作</span>'+
+      (picking?"":'<button type="button" data-add-action class="fit-edit-text">＋ 新建动作</button>')+'</div>';
+    if(!selected.length) return header+'<p class="fit-hint">'+(s.mine&&!s.query&&!s.part&&!s.gear?"训练过或自建的动作会出现在这里":"没有匹配的动作")+'</p>';
+    return header+selected.map(item=>{
+      const g=item.guide;
+      const subtitle=[item.pending?item.pending+" 组待归类":g?.target||item.muscle||"未分类",g?.gear,item.last].filter(Boolean);
+      const attr=picking?'data-pick="'+esc(item.id)+'" aria-pressed="'+s.selection.has(item.id)+'"':'data-open-action="'+esc(item.id)+'"';
+      return '<button type="button" class="fit-history-link" '+attr+(item.pending?' data-fit-pending':'')+'>'+muscleIcon(item.muscle)+
+        '<span class="action-copy">'+esc(item.name)+'<small>'+esc(subtitle.join(" · "))+'</small></span>'+
+        (picking?'<span aria-hidden="true" class="pick-check"></span>':'<span class="fit-row-next" aria-hidden="true">›</span>')+'</button>';
+    }).join("");
+  }
+  function bindLibrary(host,picking) {
+    const target=byId(picking?"pickerList":"fitAnalysisPanel");
+    function filter(event) {
+      const field=event.target, s=picking?picker:library;
+      if(field.matches("[data-fit-search],[data-picker-query]")) s.query=field.value;
+      else if(field.matches("[data-fit-part-filter]")) s.part=field.value;
+      else if(field.matches("[data-gear]")) s.gear=field.value;
+      else if(field.matches("[data-personal]")) {
+        s.mine=!s.mine;
+        field.setAttribute("aria-pressed",String(s.mine));
+      } else return;
+      (picking?target:byId("fitActionList")).innerHTML=listHTML(s,picking);
+      (picking?target:byId("trainingScroll")).scrollTop=0;
+    }
+    host.addEventListener("input",e=>{if(e.target.type==="search") filter(e);});
+    host.addEventListener("change",e=>{if(e.target.tagName==="SELECT") filter(e);});
+    host.addEventListener("click",e=>{
+      if(e.target.matches("[data-personal]")) filter(e);
+      if(!picking) return;
+      if(e.target.closest("[data-fit-clear-search]")) {
+        const input=host.querySelector("[data-picker-query]");
+        input.value="";
+        input.focus();
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      const button=e.target.closest("[data-pick]");
+      if (!button) return;
+      const id=button.dataset.pick, selected=picker.selection;
+      if(selected.has(id)) selected.delete(id);
+      else selected.set(id,picker.items.find(item=>item.id===id));
+      button.setAttribute("aria-pressed",String(selected.has(id)));
+      updateAddButton();
+    });
+  }
+  function updateAddButton() {
+    const n=picker.selection.size;
+    byId("pickApply").disabled=!n;
+    byId("pickApply").textContent=n?"添加 "+n+" 个动作":"选择动作";
+  }
+  function openPicker() {
+    picker={...state(),items:entries()};
+    byId("pickerTools").innerHTML=toolsHTML(picker,true);
+    byId("pickerList").innerHTML=listHTML(picker,true);
+    byId("pickerList").scrollTop=0;
+    updateAddButton();
+    api.open("fitPickerView");
+  }
+  function guideHTML(item) {
+    const g=item.guide;
+    if(!g) return "";
+    const steps=g.instructions.split("。").filter(Boolean);
+    const tags=[g.target,g.gear,!g.cardio&&actionValues(item).basis==="side"?"单侧记录":""].filter(Boolean);
+    return '<div class="move-guide"><div class="guide-target">'+tags.map(esc).join(" · ")+'</div>'+
+      '<ol>'+steps.map(step=>'<li>'+esc(step)+'</li>').join("")+'</ol>'+
+      (g.timed?'<p class="fit-hint">每次支撑记 1 次，时长可写在训练备注中。</p>':"")+
+      '</div>';
+  }
+  const guideTrail=[];
+  function relatedGuides(item) {
+    const guide=item.guide;
+    if(!guide) return "";
+    const list=catalog().filter(other=>other.id!==item.id&&other.guide?.target===guide.target&&
+      actionValues(other).muscle===actionValues(item).muscle);
+    const seen=new Set([guide.gear]);
+    const choices=[];
+    for(const other of list) if(!seen.has(other.guide.gear)) {
+      choices.push(other);
+      seen.add(other.guide.gear);
+    }
+    for(const other of list) if(!choices.includes(other)) choices.push(other);
+    if(!choices.length) return "";
+    return '<section class="other-moves"><h3>同部位动作</h3>'+choices.slice(0,4).map(other=>
+      '<button type="button" data-guide-next="'+esc(other.id)+'"><strong>'+esc(other.name)+'</strong>'+
+      '<small>'+esc(other.guide.gear)+'</small><span aria-hidden="true">›</span></button>').join("")+'</section>';
+  }
+  function closeAction() {
+    const previous=guideTrail.pop();
+    if(!previous) return api.close("fitActionView");
+    showAction(previous.id,true);
+    byId("fitActionView").querySelector(".fit-action-sheet").scrollTop=previous.scroll;
+  }
+  function startButton() {
+    return '<button class="btn guide-start" type="button" data-use-action>加入训练</button>';
   }
   function seriesLabel(exercise) {
     return historyLabel("kind",M.recordedKind(exercise.kind))+" · "+historyLabel("basis",M.recordedBasis(exercise.basis));
@@ -675,6 +801,13 @@
     const item=catalog().find(entry=>entry.id===activeId);
     if (!item) { panel.innerHTML='<p class="fit-hint">该动作暂无可查看的历史。</p>'; return; }
     const all=M.history(records(),owner(),item.id);
+    if(item.guide && !all.length) {
+      const g=item.guide;
+      const settings=g.cardio?"":'<button type="button" class="fit-icon-button" data-open-fit-settings aria-label="动作设置">'+gearIcon+'</button>';
+      panel.innerHTML='<div class="fit-detail-title guide-title">'+muscleIcon(actionValues(item).muscle)+
+        '<h2>'+esc(item.name)+'</h2>'+settings+'</div>'+guideHTML(item)+startButton()+relatedGuides(item);
+      return;
+    }
     const choices=new Map();
     for(const {exercises} of all) for(const exercise of exercises) choices.set(M.comparableKey(exercise),exercise);
     if(!choices.has(series)) series=choices.keys().next().value || "";
@@ -695,7 +828,8 @@
       '<button type="button" class="fit-icon-button" data-open-fit-settings aria-label="动作设置">'+gearIcon+'</button></div>'+
       '<p class="fit-hint">最近训练 '+esc(all[0]?.record.date || "—")+'</p>'+
       '<div class="fit-detail-tags">'+(defaults.muscle?'<span>'+esc(muscleLabel(defaults.muscle))+'</span>':"")+
-      '<span>'+esc(kindLabel(defaults.kind))+'</span></div>'+seriesControl+
+      '<span>'+esc(kindLabel(defaults.kind))+'</span></div>'+
+      (item.guide?'<details class="guide-fold"><summary>动作要领</summary>'+guideHTML(item)+'</details>':"")+startButton()+seriesControl+
       detailMetricGroup("历史最佳",[
         ["历史最高重量",metrics.maxWeight,"kg"],["单组最多次数",maxPrimary(exercises),"次"],
         ["单组最高容量",metrics.maxSetVolume,"kg"],["单场最高容量",maxValue(matching.map(e=>M.measure(e.exercises).volume)),"kg"]
@@ -899,34 +1033,38 @@
     if (!api) return;
     if (page==="history") {
       const panel=byId("fitAnalysisPanel");
-      if (!panel.querySelector("[data-fit-search]")) panel.innerHTML='<div class="fit-library-tools">'+
-        '<div class="fit-library-search" role="search">'+
-          '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'+
-          '<input type="search" data-fit-search aria-label="搜索动作" placeholder="搜索动作" value="'+esc(query)+'">'+
-          '<button type="button" class="fit-library-clear" aria-label="清除搜索" data-fit-clear-search>'+
-            '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>'+
-          '</button>'+
-        '</div>'+
-        '<select data-fit-part-filter aria-label="训练部位">'+
-        flatOptions([["","全部部位"],...M.muscles.map(name=>[name,name]),["unassigned","未分类"]],part)+
-        '</select>'+
-        '<button type="button" class="fit-link fit-library-add pressable" data-add-action aria-label="添加动作">新建动作'+
-        '</button></div><div id="fitActionList"></div>';
-      byId("fitActionList").innerHTML=listHTML();
+      if (!panel.querySelector("[data-fit-search]")) panel.innerHTML=toolsHTML(library)+'<div id="fitActionList" class="book-list"></div>';
+      library.items=entries();
+      byId("fitActionList").innerHTML=listHTML(library);
     } else if (page==="stats") renderStats();
     if (activeId && !byId("fitActionView").classList.contains("hidden")) renderDetail();
   }
-  function showAction(id) {
+  function showAction(id,related=false) {
+    if(!related) guideTrail.length=0;
     const previous=activeId;
     activeId=id;
     if(previous!==id) {series="";trend="maxWeight";trendView={};}
     renderDetail();
+    byId("fitActionView").querySelector(".fit-action-sheet").scrollTop=0;
     api.open("fitActionView");
   }
   function bind(container) {
     container.addEventListener("click",event=>{
       const button=event.target.closest("button");
       if(!button) return;
+      if(button.dataset.guideNext) {
+        guideTrail.push({id:activeId,scroll:byId("fitActionView").querySelector(".fit-action-sheet").scrollTop});
+        showAction(button.dataset.guideNext,true);
+        return;
+      }
+      if(button.hasAttribute("data-use-action")) {
+        const selected=catalog().find(entry=>entry.id===activeId);
+        if(!selected) return;
+        api.close("fitActionView");
+        if(!byId("fitStatsView").classList.contains("hidden")) api.close("fitStatsView");
+        api.addToDraft([selected]);
+        return;
+      }
       if(button.dataset.openAction) showAction(button.dataset.openAction);
       if(button.dataset.statsDetail) showStatsDetail(button);
       if(button.hasAttribute("data-open-fit-settings")) openActionSettings(button);
@@ -940,6 +1078,7 @@
       }
       if(button.hasAttribute("data-add-action")) {
         activeId="";
+        guideTrail.length=0;
         byId("fitActionContent").innerHTML='<h2>添加动作</h2>'+actionForm();
         byId("fitActionView").querySelector(".fit-action-sheet").scrollTop=0;
         api.open("fitActionView");
@@ -953,9 +1092,6 @@
         });
       }
     });
-    container.addEventListener("input",event=>{
-      if(event.target.matches("[data-fit-search]")) {query=event.target.value;byId("fitActionList").innerHTML=listHTML();}
-    });
     container.addEventListener("change",event=>{
       const t=event.target, d=t.dataset;
       if (t.matches("[data-stats-metric]")) {
@@ -966,7 +1102,7 @@
       }
       if(d.range) filters[d.range].preset=t.value;
       else if(d.dateKey) filters[d.forRange][d.dateKey]=t.value;
-      else if(t.matches("[data-fit-part-filter]")) part=t.value;
+
       else if(t.matches("[data-series]")) { series=t.value; trendView={}; }
       else if(t.matches("[data-trend]")) trend=t.value;
       else return;
@@ -1082,7 +1218,7 @@
 
   function init(adapter) {
     api=adapter;
-    for (const root of [byId("segFitness"),byId("fitForm"),byId("fitActionView"),byId("fitSettingsView")]) {
+    for (const root of [byId("segFitness"),byId("fitForm"),byId("fitPickerView"),byId("fitActionView"),byId("fitSettingsView")]) {
       const observer=new MutationObserver(()=>{
         if (openSelect && (!openSelect.trigger.isConnected || !openSelect.trigger.getClientRects().length)) closeSelect();
         enhanceSelects(root);
@@ -1097,6 +1233,23 @@
       if (openSelect && !openSelect.popup.contains(event.target)) closeSelect();
     },true);
     window.visualViewport?.addEventListener("resize",()=>closeSelect());
+    bindLibrary(byId("fitAnalysisPanel"),false);
+    bindLibrary(byId("fitPickerView"),true);
+    byId("pickBack").onclick=()=>api.close("fitPickerView");
+    // Discard closed picker DOM and the snapshot of the user's library.
+    const pickerLayer=byId("fitPickerView");
+    new MutationObserver(()=>{
+      if(!pickerLayer.classList.contains("hidden")) return;
+      byId("pickerTools").replaceChildren();
+      byId("pickerList").replaceChildren();
+      picker=null;
+    }).observe(pickerLayer,{attributes:true,attributeFilter:["class"]});
+    byId("fitPickEx").onclick=openPicker;
+    byId("pickApply").onclick=()=>{
+      if(!picker.selection.size) return;
+      api.close("fitPickerView");
+      api.addToDraft([...picker.selection.values()]);
+    };
     bind(byId("segFitness"));
     byId("fitSubTabs").addEventListener("click",event=>{
       const button=event.target.closest("[data-fit-page]");
@@ -1132,16 +1285,15 @@
       const id=api.saveAction(activeId,settings);
       if (!id) return;
       if (created) {
-        part="";
-        query="";
+        Object.assign(library,state());
         byId("fitAnalysisPanel").innerHTML="";
       }
       activeId=id;
       refresh();
       renderDetail();
     });
-    byId("fitActionClose").onclick=()=>api.close("fitActionView");
-    byId("fitActionView").addEventListener("click",event=>{if(event.target.id==="fitActionView") api.close("fitActionView");});
+    byId("fitActionClose").onclick=closeAction;
+    byId("fitActionView").addEventListener("click",event=>{if(event.target.id==="fitActionView") closeAction();});
     byId("fitCardioAdd").onclick=()=>{
       const items=readCardio();
       api.enableCardio();
@@ -1160,5 +1312,5 @@
     selectPage("record");
   }
 
-  window.FitnessUI={init,setupHTML,hydrate,metadata,renderCardio,readCardio,cardioSummary,groupsHTML,segmentText,refresh,selectPage,closeSelect};
+  window.FitnessUI={init,catalog,closeAction,setupHTML,hydrate,metadata,renderCardio,readCardio,cardioSummary,groupsHTML,segmentText,refresh,selectPage,closeSelect};
 })();

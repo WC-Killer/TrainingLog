@@ -37,7 +37,7 @@ window.FitnessUI.init({
   open:openOverlay,close:closeOverlay,
   saveAction:(id,{name,kind,basis,muscle})=>{
     const model=window.FitnessModel, list=loadFit();
-    const profiles=loadFitProfiles(), catalog=model.catalogue(list,fitOwner(),profiles);
+    const profiles=loadFitProfiles(), catalog=window.FitnessUI.catalog().filter(item=>!item.guide?.cardio);
     if (catalog.some(item=>item.id!==id && [...item.aliases].some(alias=>model.canonical(alias)===model.canonical(name)))) {
       toast("动作库已有这个名称");
       return false;
@@ -66,6 +66,7 @@ window.FitnessUI.init({
     if (!changed) return "stale";
     return commitFitChanges(list,changed)?"saved":"failed";
   },
+  addToDraft:addBookItems,
   enableCardio:()=>{ fitDraftCardio=true; renderFitCardio(); },
   goDate:async date=>{
     if (!await calGuardLeave(date)) return;
@@ -105,7 +106,7 @@ function fitNormEx(ex) {
       reps: fitV2S(segment?.reps), weight: fitV2S(segment?.weight)
     }))
   }));
-  return { ...ex, name: ex.name || "", setList };
+  return { ...ex, name: ex.name || "", setList:setList.length?setList:fitNewEx().setList };
 }
 function fitSetHTML(set, actionIndex, setIndex) {
   const key = actionIndex + "," + setIndex;
@@ -142,7 +143,14 @@ function refreshFitReferences(onlyRow) {
   const rows = onlyRow ? [onlyRow] : document.querySelectorAll("#fitExList .fit-ex");
   rows.forEach(row => {
     const name = row.querySelector(".fit-ex-name").value;
-    const {actionId,muscle} = window.FitnessUI.metadata(row, name);
+    const {actionId,muscle,kind,basis} = window.FitnessUI.metadata(row, name);
+    const body=kind==="body";
+    row.querySelector(".fit-editor-columns span:nth-child(3)").textContent=body?"自重":
+      (kind==="assist"?"辅助":basis==="side"?"单侧":"重量")+" ("+weightUnit()+")";
+    row.querySelectorAll(".fit-wt").forEach(field=>{
+      field.placeholder=body?"自重":"—";
+      field.readOnly=body && !field.value;
+    });
     row.querySelector(".editor-muscle").innerHTML=muscleIcon(muscle);
     const previous = actionId && model.history(history,fitOwner(),actionId,{before:date,exclude:fitEditingId})[0];
     const groups = previous ? previous.exercises.flatMap(ex=>
@@ -176,16 +184,43 @@ function refreshFitReferences(onlyRow) {
 // ===== 动作名历史建议 =====
 // 从已有记录里取动作名（去重、最近用过的在前），点输入框弹出，输入时实时筛选
 function fitNamePool() {
-  const model=window.FitnessModel;
-  return [...new Set(model.catalogue(loadFit(),fitOwner(),loadFitProfiles()).flatMap(entry=>[entry.name,...entry.aliases]))];
+  return window.FitnessUI.catalog().filter(entry=>!entry.guide?.cardio);
 }
-// 连续包含匹配；完全同名的那个不显示（已经打完了）
 function fitNameFilter(pool, q) {
-  const s = String(q || "").trim().toLowerCase();
-  return pool.filter(function (n) {
-    const k = n.toLowerCase();
-    return k !== s && k.indexOf(s) >= 0;
-  });
+  const key=FitnessModel.canonical(q);
+  return pool.filter(item=>FitnessModel.canonical(item.name)!==key&&(!key||ExerciseBook.search(item,key)))
+    .map(item=>item.name);
+}
+function addBookItems(items) {
+  if(!fitFormOpen()) openNewFit();
+  fitDraftFromDOM();
+  const cardio=window.FitnessUI.readCardio();
+  const parts=new Set(fitDraftParts);
+  const added=[];
+  for(const item of items) {
+    if(item.guide?.cardio) {
+      const type=Object.hasOwn(FitnessModel.cardioTypes,item.name)?item.name:"自定义";
+      cardio.push({type,name:type==="自定义"?item.name:"",fields:{}});
+      continue;
+    }
+    const preset=item.defaults||item.recent||item.guide?.defaults||{};
+    if(preset.muscle) parts.add(preset.muscle);
+    added.push({...fitNewEx(),name:item.name,actionId:item.id,label:item.name,defaults:item.defaults,
+      kind:FitnessModel.weightKind(preset.kind),basis:FitnessModel.weightBasis(preset.basis),muscle:preset.muscle||""});
+  }
+  if(added.length) {
+    const empty=ex=>!ex.name.trim()&&ex.setList.length===1&&ex.setList[0].reps===""&&
+      !String(ex.setList[0].weight??"")&&!ex.setList[0].drops.length;
+    if(empty(fitDraftExs.at(-1))) fitDraftExs.pop();
+    fitDraftExs.push(...added);
+    fitPaint();
+  }
+  renderFitParts([...parts,...(fitDraftCardio||cardio.length?[FIT_CARDIO]:[])]);
+  if(items.some(item=>item.guide?.cardio)) window.FitnessUI.renderCardio(cardio);
+  showParts(false);
+  const rows=document.querySelectorAll("#fitExList .fit-ex");
+  const first=added.length?rows[rows.length-added.length]:byId("fitCardioItems").lastElementChild;
+  first?.scrollIntoView({block:"nearest"});
 }
 let fitNamePop = null, fitNameOwner = null, fitNameHideT = null, fitNameDown = null, fitNameXY = null;
 function fitNameEnsurePop() {
@@ -244,8 +279,8 @@ function fitNamePos(input, pop) {
 }
 function fitNameShow(input) {
   const pool = fitNamePool();
-  if (!pool.length) { fitNameHide(); return; }        // 一个都没填过 → 不显示
-  const list = fitNameFilter(pool, input.value);
+  if (!pool.length) { fitNameHide(); return; }
+  const list = fitNameFilter(pool, input.value).slice(0,40);
   const pop = fitNameEnsurePop();
   fitNameOwner = input;
   if (!list.length) { pop.classList.remove("on"); pop.innerHTML = ""; return; }
@@ -355,8 +390,8 @@ function collectFitExs() {
       }
     });
     const setList = groups.filter(group=>group.reps!==null || group.weight!==null || group.drops.length);
-    // 一个没填任何组数的动作不落库：新建动作自带一空白组，只写了名字就存下去会变成「0 组」的空壳
-    if (!setList.length) return;
+    // 计划只保存实际输入的组。已选动作即使还没有组，也留到开练时填写。
+    if (!setList.length && (!name || byId("fitDone").checked)) return;
     let maxW = null, firstReps = null;
     setList.forEach(function (s, si) {
       if (si === 0) firstReps = s.reps;
@@ -704,6 +739,15 @@ if (document.getElementById("fitParts")) {
       return;
     }
     const exs = collectFitExs();
+    if (byId("fitDone").checked) {
+      const missing=[...document.querySelectorAll("#fitExList .fit-ex")].find(row=>
+        row.querySelector(".fit-ex-name").value.trim() && ![...row.querySelectorAll(".fit-set input")].some(input=>input.value));
+      if(missing) {
+        missing.querySelector("[data-fit-row-error]").textContent="填写训练数据，或移除未练的动作。";
+        missing.querySelector(".fit-reps")?.focus();
+        return;
+      }
+    }
     const cardio = window.FitnessUI.readCardio();
     const memo = document.getElementById("fitMemo").value.trim();
     if (!date) { saveError("请选择训练日期。"); return; }

@@ -169,6 +169,7 @@ byId("fitCalHelpView").onclick = event => {
 };
 
 function muscleIcon(part) {
+  if(part==="有氧") return '<span aria-hidden="true" class="muscle-art pulse"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5" stroke-linejoin="round"/></svg></span>';
   const zones = {胸:"pecs", 背:"lats", 肩:"delts", 二头:"arms", 三头:"triceps", 臂:"arms", 腿:"quads", 核心:"abs"};
   const zone = Object.hasOwn(zones,part) ? zones[part] : "";
   const side = part==="腿" ? "legs" : ["背","三头"].includes(part) ? "back" : "front";

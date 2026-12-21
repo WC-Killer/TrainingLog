@@ -2,19 +2,26 @@
 
 在健身房记每组重量和次数，回家看动作历史和训练趋势。训练日记是一款 Android 健身记录 App，训练和动作保存在手机上，无需注册。
 
-[下载 Android 1.0.7 APK](https://github.com/WC-Killer/TrainingLog/releases/download/v1.0.7/Training-Diary-1.0.7.apk) · [所有版本](https://github.com/WC-Killer/TrainingLog/releases) · [反馈问题](https://github.com/WC-Killer/TrainingLog/issues/new)
+[下载最新版 Android APK](https://github.com/WC-Killer/TrainingLog/releases/latest) · [所有版本](https://github.com/WC-Killer/TrainingLog/releases) · [反馈问题](https://github.com/WC-Killer/TrainingLog/issues/new)
 
 | 记训练 | 查动作 | 看趋势 |
 | --- | --- | --- |
-| 左右滑动切换周，点月份展开日历。选日期后记录每组重量和次数。支持带入上次训练、递减组和有氧。 | 搜动作，查每组历史记录。可按部位筛选。 | 按日期查看训练次数、训练容量和肌群分布，点图查看日期和数值。 |
+| 左右滑动切换周，点月份展开日历。选日期后记录每组重量和次数。支持带入上次训练、递减组和有氧。 | 内置 260 个动作和有氧项目，可按部位、器械和别名查找。点开查看动作要领与训练历史。 | 按日期查看训练次数、训练容量和肌群分布，点图查看日期和数值。 |
 
 可在「我的」切换 kg / lb、调整外观、备份或恢复训练记录。
 
 **Training Diary** is an Android workout log for lifting and cardio. Log sets, reps, and weight, review exercise history and trends, and export your local data. No account required.
 
-![Android 上的训练记录、编辑训练、动作库、统计和我的](docs/android-preview.png)
+![训练记录、动作库、动作要领、编辑训练、统计和外观设置](docs/android-preview.png)
 
 截图为 Android 版界面预览，使用示例训练数据。
+
+## 1.0.8 更新
+
+- 首次打开就能离线浏览 248 个力量与自重动作、12 个有氧项目。动作详情展示训练部位、器械和动作要领。
+- 记录训练时点「从动作库选」，可跨部位和器械多选。保存计划时可先选动作，开练后再补组数、重量和次数。
+- 「我的动作」集中显示自建、设置过或记入训练的项目。内置目录不计入训练量，也不写入个人备份。
+- 青柠、樱花、海洋、薄荷、日落各有浅色和深色两种配色，可在「我的 → 外观设置」预览或跟随系统。
 
 ## 1.0.7 更新
 

@@ -131,6 +131,7 @@ window.trainingBack = function () {
     if (menu) menu.open=false;
     else requestFitClose();
   }
+  else if (top?.id==="fitActionView") window.FitnessUI.closeAction();
   else if (top) closeOverlay(top.id);
   else if (byId("fitRecordPanel").hidden) window.FitnessUI.selectPage("record");
   else if (calendar.picking || calendar.expanded) {
