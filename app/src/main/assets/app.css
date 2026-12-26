@@ -484,3 +484,14 @@ body.overlay-open #trainingScroll { overflow:hidden; }
 .palette-sample i:nth-child(3) { height:65%; }
 .palette-sample b { background:var(--signal); color:var(--on-signal); font-size:1.1rem; width:30px; height:30px; display:grid; place-items:center; margin-left:auto; border-radius:10px; }
 
+
+.transfer-plan {margin-top:16px;border-top:1px solid var(--divider);padding-top:14px}
+.transfer-plan .mine-buttons {margin-top:14px}
+.transfer-plan button:not(.btn) {display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 2px;min-height:46px;color:var(--ink);font:inherit;text-align:left;background:none;border:0;border-bottom:1px solid var(--divider);overflow-wrap:anywhere}
+.transfer-row b {text-align:right;color:var(--accent);font-weight:600}
+.transfer-row>* {min-width:0;flex:1}
+.transfer-picker {background:var(--tint);border-radius:14px;padding:10px}
+.transfer-picker input {width:100%;min-height:44px;font-size:16px}
+.transfer-picker>div {overflow:auto;max-height:28vh;overscroll-behavior:contain}
+.transfer-picker small {color:var(--ink-soft)}
