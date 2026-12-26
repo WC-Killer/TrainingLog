@@ -80,6 +80,10 @@ function calRender() {
     (year===new Date().getFullYear()?"":year+'年')+(month+1)+'月<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
   const arrow = (dir,label,path) => '<button type="button" class="cal-nav" data-cal-nav="'+dir+
     '" aria-label="'+label+period+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg></button>';
+  byId("pageKicker").dataset.period = year+" 年 "+(month+1)+" 月";
+  if (byId("screenTitle").closest(".app-header").dataset.screen==="record") {
+    byId("pageKicker").textContent=byId("pageKicker").dataset.period;
+  }
   byId("calendarControls").innerHTML=arrow(-1,"上一","m15 6-6 6 6 6")+toggle+arrow(1,"下一","m9 6 6 6-6 6");
   const controls = selected===today ? "" : '<button type="button" class="cal-back" data-cal-today>回到今天</button>';
   const tools = monthView ? '<div class="calendar-tools">'+
@@ -183,6 +187,24 @@ function readableDate(value) {
   return value===fitTodayStr() ? "今天" : label+" 周"+"日一二三四五六"[date.getDay()];
 }
 
+const dailyCoverCount = 8;
+function dailyCoverIndex(date) {
+  // Convert the local civil date to a day number without daylight-saving jumps.
+  const day = Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000;
+  return ((day % dailyCoverCount) + dailyCoverCount) % dailyCoverCount + 1;
+}
+
+let dailyCoverTimer;
+function updateDailyCover() {
+  clearTimeout(dailyCoverTimer);
+  const now = new Date();
+  document.documentElement.dataset.cover = dailyCoverIndex(now);
+  const next = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  dailyCoverTimer = setTimeout(updateDailyCover,next-now+100);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) updateDailyCover();});
+updateDailyCover();
+
 function emptyDay(date, all) {
   const completed = all.filter(row=>row?.done && /^\d{4}-\d{2}-\d{2}$/.test(row.date));
   const recent = [...new Set(completed.map(row=>row.date))].sort().reverse().slice(0,3);
@@ -196,37 +218,40 @@ function emptyDay(date, all) {
       '<time>'+value+'</time></span><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-next"/></svg></button>';
   }).join("");
   return '<section class="cal-detail empty-session"><div class="workout-cover">'+
-    '<time>'+readableDate(date)+'</time><h2>'+(all.length?"还没有训练":"第一次训练")+'</h2>'+
-    '<button type="button" class="start-log" data-start-log>＋ 开始记录</button></div>'+
+    '<div class="empty-cover-copy"><time>'+readableDate(date)+'</time><h2>'+(all.length?"还没有训练":"第一次训练")+'</h2>'+
+    '<button type="button" class="start-log" data-start-log>＋ 开始记录</button></div></div>'+
     (links?'<h3 class="recent-label">最近训练</h3>'+links:"")+'</section>';
 }
 
 const formatLoad = value=>Number(value).toLocaleString("zh-CN",{maximumFractionDigits:2});
 
-function sessionSet(group, kind, index) {
+function sessionSet(group, kind, index, drop=false) {
   const weight=FitnessModel.numeric(group.weight);
   const reps=FitnessModel.numeric(group.reps);
   const amount=kind==="body"?"自重":weight===null?"—":
     (kind==="assist"?"辅助 ":"")+formatLoad(shownWeight(weight))+" "+weightUnit();
-  return '<span class="set-line'+(index?"":" is-drop")+'"><small>'+(index?"第 "+index+" 组":"递减")+
-    '</small><b>'+esc(amount)+'</b><span>'+(reps===null?"—":formatLoad(reps)+" 次")+'</span></span>';
+  const count=reps===null?"—":formatLoad(reps);
+  const label=drop?"递减":"第 "+index+" 组";
+  return '<span class="set-line'+(drop?" is-drop":"")+'"><span class="visually-hidden">'+label+'：</span>'+
+    (drop?'<small aria-hidden="true">递减</small> ':"")+'<b>'+esc(amount)+'</b> × <span>'+count+'</span></span>';
 }
 
-function sessionExercise(exercise, mine, muscle) {
+function sessionExercise(exercise, mine, muscle, position) {
   const sets=FitnessModel.setsOf(exercise).filter(Boolean);
   const name=esc(exercise.name || "动作");
-  const title=muscleIcon(muscle)+'<span class="movement-name">'+name+'</span>';
+  const volume=FitnessModel.measure([exercise]).volume;
+  const meta=[muscle,sets.length+" 组"].filter(Boolean).join(" · ");
+  const title='<span class="exercise-position" aria-hidden="true">'+String(position).padStart(2,"0")+'</span>'+
+    '<span class="movement-name">'+name+'<small>'+esc(meta)+'</small></span>'+
+    (volume===null?"":'<span class="exercise-volume">'+formatLoad(shownWeight(volume))+' '+weightUnit()+'</span>')+
+    muscleIcon(muscle);
   const head=mine && exercise.name
     ? '<button type="button" class="fit-session-action" data-open-action="'+esc(FitnessModel.idOf(exercise))+'">'+title+
       '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-next"/></svg></button>'
     : '<div class="fit-session-action">'+title+'</div>';
   const lines=sets.map((set,index)=>sessionSet(set,exercise.kind,index+1)+
-    (set.drops || []).filter(Boolean).map(drop=>sessionSet(drop,exercise.kind)).join("")).join("");
-  const longValue=sets.some(set=>[set,...(set.drops || [])].some(group=>
-    group && (exercise.kind==="assist" || formatLoad(shownWeight(group.weight)).length>5 || String(group.reps ?? "").length>4)));
-  const count=sets.reduce((n,set)=>n+1+(set.drops || []).filter(Boolean).length,0);
-  const dense=longValue || count>3;
-  return '<section class="fit-session-exercise">'+head+'<div class="fit-session-sets'+(dense?" dense":"")+'">'+lines+'</div></section>';
+    (set.drops || []).filter(Boolean).map(drop=>sessionSet(drop,exercise.kind,index+1,true)).join("")).join("");
+  return '<section class="fit-session-exercise">'+head+'<div class="fit-session-sets">'+lines+'</div></section>';
 }
 
 function fitDayDetailHTML(date) {
@@ -240,9 +265,13 @@ function fitDayDetailHTML(date) {
     if (fitHasCardioRecord(record)) parts.push("有氧");
     const exercises=(record.exercises || []).filter(ex=>FitnessModel.setsOf(ex).some(Boolean));
     const total=FitnessModel.measure(exercises);
+    const cardio=record.cardio || [];
     const summary=[];
+    if (parts.length) summary.push(parts.join("、"));
     if (exercises.length) summary.push(exercises.length+" 个动作",total.sets+" 组");
-    if (total.reps!==null) summary.push(formatLoad(total.reps)+" 次");
+    const minutes=cardio.reduce((sum,item)=>sum+(FitnessModel.numeric(item.fields?.minutes) || 0),0);
+    if (minutes) summary.push(formatLoad(minutes)+" 分钟");
+    else if (total.reps!==null) summary.push(formatLoad(total.reps)+" 次");
     const volume=total.volume===null ? "" : formatLoad(shownWeight(total.volume));
     const title=volume ? '<span class="cover-label">训练容量</span><strong class="volume'+(volume.length>7?' compact':'')+'">'+
       volume+' <small>'+weightUnit()+'</small></strong>' : '<h2>'+esc(parts.join(" · ") || "训练记录")+'</h2>';
@@ -250,11 +279,12 @@ function fitDayDetailHTML(date) {
       '<span class="session-state'+(record.done?" done":"")+'">'+(record.done?"已完成":"计划中")+'</span>'+
       (mine?'<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">'+
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15Z"/></svg>编辑</button>':"")+'</div>';
-    const rows=exercises.map(ex=>sessionExercise(ex,mine,resolveMuscle(ex))).join("");
-    return '<article class="fit-session"><header class="workout-cover">'+heading+title+
-      '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div></header>'+
-      (volume && parts.length?'<h3 class="session-parts">'+esc(parts.join(" / "))+'</h3>':"")+
-      rows+FitnessUI.cardioSummary(record.cardio)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
+    const rows=exercises.map((ex,index)=>sessionExercise(ex,mine,resolveMuscle(ex),index+1)).join("");
+    const count=exercises.length+cardio.length;
+    const detailTitle=count?'<h3 class="session-parts">动作明细 <small>共 '+count+' 项</small></h3>':"";
+    return '<article class="fit-session"><header class="workout-cover">'+heading+'<div class="cover-copy">'+title+
+      '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div></div></header>'+
+      detailTitle+rows+FitnessUI.cardioSummary(cardio,exercises.length)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
   });
   return '<div class="cal-detail fit-session-list">'+sessions.join("")+'</div>';
 }

@@ -1,0 +1,524 @@
+@font-face {
+  font-family: "DM Serif Display";
+  src: url("dm-serif-display.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --masthead: "Noto Serif SC", "Songti SC", SimSun, serif;
+  --numeral-serif: "DM Serif Display", Georgia, serif;
+  --numeral-sans: Roboto, system-ui, sans-serif;
+  --numeral-mono: "Roboto Mono", Consolas, monospace;
+  --numbers: var(--numeral-serif);
+  --print-rule: color-mix(in srgb,var(--ink) 72%,var(--bg));
+  --print-corner: 2px;
+  --shadow: none;
+}
+:root[data-numerals="sans"] { --numbers: var(--numeral-sans); }
+:root[data-numerals="mono"] { --numbers: var(--numeral-mono); }
+
+[data-palette="paper"] {
+  --bg:#f3ede2; --card:#faf7f2; --surface:#eae2d3; --tile:#faf7f2;
+  --ink:#141210; --ink-soft:#554c40; --muted:#6b6050;
+  --accent:#a93021; --signal:#ba3626; --on-signal:#ffffff;
+  --tint:#f1ded4; --line:#c8bda9; --divider:#d5ccb9; --hero-tone:#a93021;
+}
+:root[data-dark="true"][data-palette="paper"],
+:root[data-dark="true"] [data-palette="paper"] {
+  --bg:#1c1814; --card:#27211b; --surface:#352c23; --tile:#27211b;
+  --ink:#fff2e2; --ink-soft:#e0cebc; --muted:#c5b19d;
+  --accent:#ffa38c; --signal:#f6a088; --on-signal:#28130d;
+  --tint:#4a2c24; --line:#665246; --divider:#4e4135; --hero-tone:#ffa38c;
+}
+
+:root[data-cover="1"] { --daily-cover:url("cover-1.webp"); }
+:root[data-cover="2"] { --daily-cover:url("cover-2.webp"); }
+:root[data-cover="3"] { --daily-cover:url("cover-3.webp"); }
+:root[data-cover="4"] { --daily-cover:url("cover-4.webp"); }
+:root[data-cover="5"] { --daily-cover:url("cover-5.webp"); }
+:root[data-cover="6"] { --daily-cover:url("cover-6.webp"); }
+:root[data-cover="7"] { --daily-cover:url("cover-7.webp"); }
+:root[data-cover="8"] { --daily-cover:url("cover-8.webp"); }
+
+.app-header {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--print-rule);
+  margin-bottom: 12px;
+}
+.app-header h1, .fit-editor-head h2, .fit-action-sheet h2,
+.session-parts, .recent-label, .fit-stats-section h3 {
+  font-family: var(--masthead);
+  letter-spacing: 0;
+}
+.app-header h1, .app-header:not([data-screen="record"]) h1 { font-size: clamp(1.42rem,6vw,1.8rem); }
+.app-header .app-mark { width: 28px; height: 28px; border-radius:var(--print-corner); }
+.app-header:not([data-screen="record"]) { min-height:64px; }
+.training-nav { border-top:2px solid var(--print-rule); background:var(--card); }
+#fitAddToggle { border-radius:var(--print-corner); width:46px; min-height:46px; }
+.week-view .cal-grid .cal-cell { border-radius:0; }
+.week-view .cal-cell.cal-sel { background:var(--tint); border-bottom:2px solid var(--accent); }
+.week-view .cal-cell.cal-sel .cal-num, .week-view .cal-week .selected-day { color:var(--accent); }
+.week-view .cal-cell.cal-sel { --mark:var(--accent); --muted:var(--ink-soft); }
+.cal-wrap { border-bottom:1px solid var(--divider); }
+
+.workout-cover, .empty-session .workout-cover {
+  position:relative; display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(70px,27vw,144px);
+  align-items:center; gap:10px 12px;
+  padding:12px; min-height:0;
+  color:var(--ink); background:var(--card);
+  border:1px solid var(--print-rule); border-radius:var(--print-corner);
+}
+.workout-cover::before,
+:root[data-dark="false"] .workout-cover::before { content:none; }
+.workout-cover::after {
+  content:""; grid-column:2; grid-row:2; aspect-ratio:1;
+  border:1px solid var(--divider);
+  background:#eee7d8 var(--daily-cover,url("cover-1.webp")) center/cover no-repeat;
+}
+.empty-session .workout-cover { min-height:172px; justify-content:initial; }
+.empty-session .workout-cover::after { grid-row:1; }
+:root[data-dark="true"] .workout-cover::after { filter:brightness(.83) sepia(.08); }
+.session-label {
+  grid-column:1/-1;
+  gap:5px 8px; padding-bottom:5px;
+  border-bottom:1px solid var(--divider); min-width:0;
+}
+.session-label time { font-size:.89rem; color:var(--ink); }
+.session-state, :root[data-dark="false"] .workout-cover .session-state {
+  font-size:.75rem; padding:2px 6px; background:var(--surface); color:var(--ink-soft);
+}
+.session-state::before { display:none; }
+.session-state.done, :root[data-dark="false"] .workout-cover .session-state.done {
+  background:var(--signal); color:var(--on-signal);
+}
+.fit-session-edit {
+  padding:0 2px 0 6px; min-height:44px;
+  border:none; border-radius:0; background:none; color:var(--ink);
+  text-decoration:underline; text-underline-offset:3px;
+}
+.cover-copy { grid-column:1; grid-row:2; display:grid; min-width:0; }
+.cover-label { margin:0 0 3px; color:var(--ink-soft); font-size:.8rem; }
+.volume, .fit-stat b, .fit-detail-metric dd, .numeral-option b {
+  font-family:var(--numbers); font-variant-numeric:lining-nums tabular-nums;
+}
+.volume { font-size:clamp(1.65rem,9vw,3.2rem); line-height:1.08; font-weight:400; letter-spacing:-.03em; }
+.volume.compact { font-size:clamp(1.3rem,5.5vw,2.2rem); }
+.volume small { font-family:var(--numeral-sans); color:var(--accent); font-size:.88rem; }
+:root:is([data-numerals="sans"],[data-numerals="mono"]) .volume { font-weight:650; }
+.session-numbers, :root[data-dark="false"] .workout-cover .session-numbers {
+  color:var(--ink-soft); font-size:.81rem; margin-top:8px; column-gap:8px; row-gap:2px;
+}
+.session-numbers span + span::before { display:none; }
+.workout-cover h2 { font-family:var(--masthead); margin:0 0 5px; font-size:1.25rem; }
+.empty-session time { display:block; color:var(--ink-soft); font-size:.86rem; margin-bottom:6px; }
+.empty-session h2 { margin:0 0 8px; }
+.start-log, :root[data-dark="false"] .start-log {
+  background:var(--signal); color:var(--on-signal); border-radius:var(--print-corner); padding-inline:12px;
+}
+
+.session-parts, .recent-label { border-bottom:2px solid var(--print-rule); padding-bottom:6px; margin-bottom:0; }
+.fit-session-exercise { padding:10px 0 12px; background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; margin:0; }
+.fit-session-exercise:first-of-type { margin-top:8px; }
+.fit-session-action .muscle-art { order:2; width:38px; height:38px; }
+.fit-session-action > svg { order:3; }
+.fit-session-sets { border:0; margin-top:4px; padding-top:0; }
+.set-line b { color:var(--ink); }
+.muscle-art, .editor-muscle .muscle-art, .guide-title .muscle-art {
+  border-radius:var(--print-corner); border:1px solid var(--divider); background:var(--card);
+}
+:root[data-palette="paper"] .muscle-art { --silhouette:#a49884; }
+.session-cardio, .move-guide { border:1px solid var(--divider); border-radius:var(--print-corner); background:var(--card); }
+
+.fit-library-search, .fit-library-tools .fit-select-trigger, .fit-library-tools .mine-only, .fit-select-trigger {
+  border:1px solid var(--line); background:var(--card); border-radius:var(--print-corner);
+}
+.book-count { border-bottom:2px solid var(--print-rule); }
+.book-list .fit-history-link { min-height:64px; }
+.book-list .muscle-art { width:40px; height:40px; }
+
+.fit-editor-head, .fit-action-head { border-bottom:1px solid var(--print-rule); }
+.fit-editor .fit-ex {
+  border:1px solid var(--print-rule); border-radius:var(--print-corner); background:var(--card);
+}
+.fit-editor .fit-num input {
+  border:1px solid var(--line); border-radius:var(--print-corner); background:var(--bg);
+}
+.fit-editor .fit-part, .fit-editor .fit-session-status,
+.fit-editor .fit-editor-footer .btn, .fit-editor-add, #pickApply, .guide-start { border-radius:var(--print-corner); }
+.fit-editor .fit-ex-name { font-size:1rem; }
+.fit-editor .fit-set-tools { margin-top:8px; }
+.fit-editor-footer { border-top:2px solid var(--print-rule); }
+.fit-editor .fit-session-status.is-done { color:var(--on-signal); background:var(--signal); }
+.fit-editor .fit-session-status.is-done::before { background:var(--on-signal); color:var(--signal); border-color:var(--on-signal); }
+
+.fit-stats-section.stats-graph { border:1px solid var(--print-rule); border-radius:var(--print-corner); background:var(--card); }
+.fit-stats-cards {
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
+  border:1px solid var(--print-rule); background:var(--card);
+}
+.fit-stats-cards .fit-stat {
+  min-height:74px; padding:9px 8px; border-radius:0;
+  background:transparent; border-bottom:1px solid var(--divider);
+}
+.fit-stats-cards .fit-stat:not(:nth-child(3n)) { border-inline-end:1px solid var(--divider); }
+.fit-stats-cards .fit-stat:nth-last-child(-n+3) { border-bottom:0; }
+.fit-stats-cards .fit-stat > span:first-child { padding-inline-end:8px; font-size:.76rem; }
+.fit-stats-cards .fit-stat .fit-stats-arrow { right:5px; }
+@media (max-width:340px) {
+  .fit-stats-cards .fit-stat { padding-inline:6px; }
+}
+.fit-stats-cards .fit-stat b { font-size:clamp(1.16rem,6vw,1.65rem); font-weight:400; }
+.fit-stats-cards .fit-stat b.fit-stats-long-value { font-size:1rem; }
+.fit-stats-cards .fit-stat small { font-family:var(--numeral-sans); }
+.fit-stats-bar { border-radius:0; }
+.fit-stats-muscle { border-bottom:1px solid var(--divider); }
+
+.mine-page { gap:17px; }
+.mine-identity,.mine-list,.mine-sheet .card {
+  background:var(--card); border-radius:var(--print-corner); border:1px solid var(--line);
+}
+.mine-identity { border-color:var(--print-rule); }
+.mine-identity h2 { font-family:var(--masthead); }
+.mine-identity .app-mark { border-radius:var(--print-corner); }
+.mine-group h2 { margin-bottom:5px; }
+.mine-row { min-height:52px; }
+.mode-switch, .mode-switch span, .palette-row, .palette-sample, .palette-sample b { border-radius:var(--print-corner); }
+.palette-row { min-height:56px; padding-block:6px; }
+.palette-sample { height:44px; }
+.numeral-options { margin-top:16px; border:1px solid var(--line); }
+.numeral-option {
+  display:grid; grid-template-columns:minmax(3rem,1fr) auto 24px; align-items:center;
+  gap:12px; padding:10px 12px; min-height:66px; color:var(--ink); background:var(--card);
+}
+.numeral-option + .numeral-option { border-top:1px solid var(--divider); }
+.numeral-option:has(input:checked) { background:var(--tint); }
+.numeral-option input { inline-size:20px; block-size:20px; margin:0; accent-color:var(--accent); }
+.numeral-option b { font-size:clamp(1.1rem,6vw,1.65rem); font-weight:400; }
+[data-number-sample="serif"] { --numbers:var(--numeral-serif); }
+[data-number-sample="sans"] { --numbers:var(--numeral-sans); }
+[data-number-sample="mono"] { --numbers:var(--numeral-mono); }
+
+@media (max-width:340px) {
+  .app-header { gap:6px; }
+  #calendarControls .cal-nav { width:28px; }
+  .app-header .app-mark { width:24px; height:24px; }
+  .workout-cover { gap:7px; padding:9px; }
+}
+
+
+/* Print mastheads and compact calendar */
+.app-header {
+  margin:0;
+  padding:calc(9px + env(safe-area-inset-top)) var(--pad) 8px;
+  column-gap:10px;
+  align-items:end;
+  border-bottom-width:1px;
+}
+.app-header:not([data-screen="record"]) { min-height:0; }
+.page-title { flex:1; min-width:0; }
+#pageKicker, .identity-kicker {
+  font-size:.65rem; line-height:1.4; letter-spacing:.13em;
+  text-transform:uppercase; color:var(--muted); margin:0 0 2px;
+}
+.app-header h1, .app-header:not([data-screen="record"]) h1 { font-size:1.45rem; line-height:1.25; }
+#headerVersion { font-size:.7rem; font-family:var(--numeral-mono); color:var(--muted); padding-bottom:3px; }
+#bookCreate:not([hidden]) {
+  background:var(--ink); color:var(--bg); border-radius:0;
+  line-height:1.25; min-height:44px; padding:4px 12px; font-size:.8rem;
+}
+#calendarControls:not([hidden]) { margin-right:-8px; }
+#calendarControls .cal-title { font-family:var(--masthead); font-style:italic; }
+#calendarControls .cal-title svg { width:12px; }
+.week-view { border-bottom:1px solid var(--divider); }
+.week-view .cal-grid .cal-cell { min-height:54px; }
+.week-view .cal-grid .cal-cell.cal-sel { background:transparent; border-bottom:1px solid var(--accent); }
+.week-view .cal-grid .cal-cell .cal-num { font-family:var(--numbers); font-weight:400; font-size:1.03rem; }
+.cal-wrap { border-bottom:0; }
+.cal-detail { margin-top:18px; }
+.training-nav { border-top-width:1px; }
+.training-nav button { min-height:49px; }
+#fitAddToggle { width:44px; min-height:44px; }
+
+.workout-cover, .empty-session .workout-cover {
+  border-radius:0; padding:12px;
+  gap:10px; grid-template-columns:minmax(0,1fr) clamp(76px,25vw,140px);
+}
+:root[data-dark="false"] .workout-cover { border-color:var(--print-rule); }
+.workout-cover::after { border:0; }
+.cover-copy { border-right:1px solid var(--divider); padding-right:7px; }
+.session-label { padding-bottom:1px; }
+.fit-session-edit { font-size:.78rem; }
+.cover-label { font-size:.75rem; }
+.volume { font-size:clamp(1.8rem,10vw,3.4rem); }
+.volume.compact { font-size:clamp(1.4rem,6vw,2.4rem); }
+.session-numbers, :root[data-dark="false"] .workout-cover .session-numbers {
+  font-size:.73rem; gap:3px 7px; margin-top:6px;
+}
+.session-numbers span { overflow-wrap:anywhere; }
+.session-parts {
+  display:flex; justify-content:space-between; gap:8px; align-items:baseline;
+  font-size:1rem; border-bottom-width:1px; margin-top:19px;
+}
+.session-parts small { font:italic .74rem var(--masthead); color:var(--muted); }
+.fit-session-exercise, .fit-session-exercise:first-of-type { margin:0; padding:8px 0 12px; }
+.fit-session-action { align-items:flex-start; gap:8px; min-height:45px; }
+.exercise-position, .editor-index {
+  color:var(--accent); font:italic 1.3rem var(--numeral-serif); line-height:1.2;
+  min-width:26px; flex:none; padding-top:3px;
+}
+.fit-session-action .movement-name { font:700 .98rem/1.4 var(--masthead); }
+.movement-name small {
+  display:block; margin-top:3px; color:var(--muted);
+  font:400 .75rem/1.4 var(--numeral-sans);
+}
+.exercise-volume { font-size:.72rem; text-align:right; max-width:29%; overflow-wrap:anywhere; }
+.fit-session-action .muscle-art { width:29px; height:29px; border:0; background:none; }
+#fitCal .fit-session-action > svg { width:12px; height:16px; margin-top:2px; }
+.fit-session-sets {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 12px;
+  margin:0; padding:0 0 0 34px;
+}
+.fit-session-sets .set-line {
+  display:inline; border:0; border-radius:0; padding:0;
+  text-align:start; font-size:.8rem; overflow-wrap:anywhere;
+}
+.fit-session-sets .set-line + .set-line { border:0; }
+.fit-session-sets .set-line b { font-size:inherit; font-weight:600; color:inherit; }
+.fit-session-sets .set-line.is-drop { color:var(--accent); }
+.fit-session-sets .set-line small { color:inherit; }
+.visually-hidden {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
+}
+.cardio-ledger {
+  display:grid; grid-template-columns:26px minmax(0,1fr); gap:2px 8px; align-items:baseline;
+  border:0; border-bottom:1px solid var(--line); background:none; padding:10px 0; margin:0;
+}
+.cardio-ledger strong { font-family:var(--masthead); }
+.cardio-ledger > span { grid-column:2; font-size:.76rem; }
+
+.book-count { border-bottom-width:1px; }
+.book-count strong { font:.94rem var(--masthead); color:var(--ink); }
+.book-list .fit-history-link { min-height:57px; gap:10px; }
+.book-list .fit-history-link .action-copy { font-family:var(--masthead); }
+.book-list .fit-history-link small { font:400 .77rem/1.4 var(--numeral-sans); }
+.book-list .muscle-art { width:34px; height:34px; }
+
+.fit-editor-head { border-bottom-width:1px; }
+.edit-context { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:10px; padding:8px 0 0; border:0; }
+.fit-editor-date, .edit-parts { display:grid; gap:0; min-width:0; }
+.fit-editor-date > span, .edit-parts > span { font-size:.74rem; color:var(--muted); }
+.fit-editor-date input, #chooseParts {
+  text-align:left; width:100%; min-height:44px; border-radius:0; border-bottom:1px solid var(--line);
+}
+#chooseParts { justify-content:space-between; }
+.movement-section .fit-editor-section-head {
+  font-family:var(--masthead); padding:7px 0 0; margin-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.fit-editor .fit-ex { padding:9px 10px; }
+.fit-ex-top { gap:7px; margin-bottom:4px; }
+.fit-ex-top .editor-muscle { display:none; }
+.fit-ex-top .fit-ex-name { font-family:var(--masthead); min-width:0; }
+.fit-editor .fit-set { border-top:1px solid var(--divider); padding-block:3px; }
+.fit-editor .fit-set:last-of-type { border-bottom:1px solid var(--divider); }
+.fit-editor .fit-num input { background:var(--card); font-size:.98rem; }
+.fit-editor .fit-set-tools { border-top:0; margin-top:4px; }
+.fit-editor-section:has(#fitCardioItems) { border:1px solid var(--line); background:var(--card); padding:6px 10px; }
+.fit-editor-footer .btn.ghost { background:transparent; border:1px solid var(--print-rule); }
+.fit-editor-footer { border-top-width:1px; }
+
+.stats-range-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:12px 0 9px; }
+.stats-quick-range { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--print-rule); }
+.stats-quick-range button {
+  border:0; padding:2px 0; color:var(--ink); font:inherit; font-size:.82rem; background:none; min-height:44px;
+}
+.stats-quick-range button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+.stats-extra-range .fit-select-trigger { min-width:80px; min-height:46px; font-size:.76rem; }
+.fit-stats-context { font-size:.76rem; margin:7px 0 0; }
+#fitStats > .fit-stats-cards { border-width:0 0 1px; background:transparent; }
+#fitStats > .fit-stats-cards .fit-stat { min-height:67px; }
+#fitStats > .fit-stats-section + .fit-stats-cards { margin-top:12px; border-width:1px 0; }
+#fitStats > .fit-stats-cards .fit-stat:first-child b { color:var(--accent); }
+#fitStats .fit-stats-muscles { border-top:1px solid var(--print-rule); }
+.trend-bar { fill:color-mix(in srgb,var(--ink-soft) 40%,var(--card)); }
+.trend-bar.featured { fill:var(--accent); }
+.bar-trend .fit-trend-point { opacity:0; pointer-events:none; }
+.bar-trend .fit-trend-grid.vertical { opacity:0; }
+
+.mine-page { padding-top:15px; gap:20px; }
+.mine-page .mine-identity { justify-content:space-between; padding:13px; }
+.mine-page .mine-identity .app-mark { width:33px; height:33px; }
+.mine-page .mine-identity .identity-kicker { font-size:.64rem; margin-bottom:3px; }
+.mine-page .mine-identity h2 { font-size:1.2rem; }
+.mine-page .mine-identity h2 + p { font-size:.76rem; }
+.mine-group h2 { border-bottom:1px solid var(--print-rule); padding-bottom:4px; margin-inline-start:0; }
+.mine-page .mine-row > svg:first-child { color:var(--accent); width:17px; height:17px; }
+.mine-page .mine-row { min-height:46px; }
+@media (max-width:360px) {
+  .app-header h1, .app-header:not([data-screen="record"]) h1 { font-size:1.3rem; }
+  .exercise-volume { font-size:.67rem; }
+  .fit-session-action { gap:5px; }
+  .fit-session-sets { padding-left:31px; }
+  .fit-stats-cards .fit-stat b { font-size:1.2rem; }
+  .edit-context { gap:10px; }
+}
+
+
+/* Match the reference's reading hierarchy at phone sizes. */
+.app-header {
+  padding-top:calc(12px + env(safe-area-inset-top));
+  padding-bottom:11px;
+  border-bottom:2px solid var(--ink);
+}
+#pageKicker { font-size:.7rem; letter-spacing:.17em; margin-bottom:3px; }
+.app-header h1, .app-header:not([data-screen="record"]) h1 {
+  font-size:clamp(1.63rem,7.1vw,2rem);
+  font-weight:800;
+  line-height:1.15;
+}
+#calendarControls .cal-title { font-size:1rem; }
+.week-view .cal-grid .cal-cell .cal-num { font-size:1.14rem; }
+.week-view .cal-grid .cal-cell.cal-sel { border-bottom-width:2px; }
+.week-view .cal-grid .cal-cell.cal-sel .cal-num { font-weight:600; }
+
+.workout-cover, .empty-session .workout-cover {
+  grid-template-columns:minmax(0,1fr) clamp(74px,24vw,142px);
+  padding:15px; gap:12px;
+}
+.session-label { gap:6px 9px; }
+.session-label time { font-size:.94rem; font-weight:700; }
+.session-state.done { font-weight:700; }
+.cover-label { font-size:.85rem; font-weight:500; }
+.volume {
+  font-size:clamp(2.45rem,12.7vw,3.9rem);
+  line-height:.99;
+  letter-spacing:-.035em;
+}
+.volume.compact { font-size:clamp(1.65rem,7.5vw,2.85rem); }
+.volume small {
+  font:italic .37em var(--numeral-serif);
+  letter-spacing:0; white-space:nowrap;
+}
+.session-numbers, :root[data-dark="false"] .workout-cover .session-numbers {
+  font-size:.81rem;
+  line-height:1.4;
+  margin-top:8px;
+}
+.session-parts {
+  font-size:1.22rem; font-weight:800;
+  margin-top:23px; padding-bottom:7px; border-bottom:2px solid var(--ink);
+}
+.session-parts small { font-size:.84rem; }
+.fit-session-exercise, .fit-session-exercise:first-of-type { padding:12px 0 15px; }
+.exercise-position, .editor-index { font-size:1.62rem; line-height:1; min-width:31px; }
+.fit-session-action .movement-name { font-size:1.1rem; font-weight:800; }
+.movement-name small { font-size:.81rem; }
+.exercise-volume { font-size:.81rem; font-weight:650; padding-top:3px; }
+.fit-session-action .muscle-art { width:33px; height:33px; }
+.fit-session-sets { padding-left:39px; gap:4px 11px; }
+.fit-session-sets .set-line { font-size:.88rem; }
+.fit-session-sets .set-line b { font-weight:700; }
+.cardio-ledger { grid-template-columns:31px minmax(0,1fr); }
+.cardio-ledger strong { font-size:1.08rem; font-weight:800; }
+.cardio-ledger > span { font-size:.81rem; }
+
+.book-list .action-copy { font-size:1.05rem; font-weight:800; }
+.book-count strong { font-size:1.03rem; font-weight:700; }
+.book-list .fit-history-link small { font-size:.81rem; }
+.fit-editor-head h2, .fit-action-sheet h2 { font-size:1.28rem; font-weight:800; }
+.fit-editor-section h3 { font-size:1.12rem; font-weight:800; }
+.fit-editor .fit-ex-top .fit-ex-name { font-size:1.08rem; font-weight:800; }
+.fit-editor .fit-num input { font-size:1.04rem; font-weight:700; }
+.fit-editor-footer .btn { font-weight:750; }
+.mine-page .mine-identity h2 { font-size:1.35rem; font-weight:800; }
+.mine-group h2 { font-size:.93rem; font-weight:700; }
+.mine-row > span { font-weight:600; }
+
+.stats-range-line { padding-block:13px 12px; }
+.stats-quick-range button { font-size:.9rem; }
+.stats-quick-range button[aria-pressed="true"] { font-weight:750; }
+#fitStats > .fit-stats-cards { padding-block:4px 13px; }
+#fitStats > .fit-stats-cards .fit-stat { min-height:82px; padding-block:6px; }
+.fit-stats-cards .fit-stat > span:first-child { font-size:.81rem; }
+.fit-stats-cards .fit-stat b {
+  display:grid; justify-items:start; gap:2px;
+  font-size:clamp(1.75rem,8.6vw,2.65rem); line-height:1.02; margin-top:8px;
+}
+.fit-stats-cards .fit-stat b.fit-stats-medium-value { font-size:clamp(1.4rem,6.7vw,2.05rem); }
+.fit-stats-cards .fit-stat b.fit-stats-long-value { font-size:clamp(1.05rem,5vw,1.48rem); }
+.fit-stats-cards .fit-stat b small { font-size:.76rem; }
+.fit-stats-section.stats-graph { padding:13px 14px 8px; margin:16px 0 20px; }
+.fit-stats-section .fit-trend-plot.bar-trend { height:172px; }
+.fit-stats-section h3 { font-weight:800; font-size:1.19rem; }
+.fit-stats-muscle strong { font-weight:750; }
+
+.delete-custom-action {
+  display:block; width:100%;
+  min-height:46px; margin-top:18px;
+  border:1px solid var(--divider); border-radius:var(--print-corner);
+  color:var(--danger); background:var(--card); font-weight:650;
+}
+@media(max-width:360px) {
+  .workout-cover, .empty-session .workout-cover { padding:11px; gap:8px; }
+  .exercise-position, .editor-index { min-width:27px; font-size:1.47rem; }
+  .fit-session-sets { padding-left:32px; }
+  .fit-session-action .movement-name { font-size:1.02rem; }
+  .exercise-volume { font-size:.75rem; }
+  .fit-session-action .muscle-art { width:29px; height:29px; }
+}
+
+
+
+.fit-library-tools.book-browser {
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:8px;
+  padding:8px 0;
+}
+.book-browser .fit-library-search { grid-column:auto; }
+.book-browser .book-gear { min-width:96px; }
+.book-browser .book-gear .fit-select-trigger { min-height:48px; font-size:.82rem; }
+.book-directory-view .book-browser .fit-library-search { grid-column:1/-1; }
+.book-directory-view .book-gear { display:none; }
+.book-subpage-head {
+  grid-column:1/-1;
+  display:flex; align-items:center; gap:14px;
+  padding-bottom:4px;
+}
+.book-subpage-head button {
+  min-height:44px; padding:4px 8px;
+  border:1px solid var(--line); background:var(--card);
+  color:var(--accent); font:inherit; font-weight:650; white-space:nowrap;
+}
+#fitAnalysisPanel .book-subpage-head h2 {
+  margin:0; color:var(--ink); font:800 1.25rem/1.25 var(--masthead);
+}
+.book-directory-grid, .book-directory-shortcuts {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+}
+.book-directory-shortcuts { margin:5px 0 19px; }
+.book-directory-shortcuts .book-category:first-child { border-color:var(--print-rule); }
+#fitAnalysisPanel .book-directory-label {
+  margin:0 0 9px; padding-bottom:5px; border-bottom:2px solid var(--ink);
+  font:800 1.08rem/1.3 var(--masthead);
+}
+.book-category {
+  display:flex; align-items:center; gap:8px; min-width:0; min-height:66px;
+  padding:9px; text-align:left;
+  border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit;
+}
+.book-category > span:not(.muscle-art,.book-category-arrow) { flex:1; min-width:0; }
+.book-category .muscle-art { width:33px; height:33px; }
+.book-category strong { display:block; font:750 .96rem/1.25 var(--masthead); overflow-wrap:anywhere; }
+.book-category small { display:block; margin-top:4px; font-size:.72rem; line-height:1.3; color:var(--muted); }
+.book-category-arrow { color:var(--accent); font-size:1.1rem; }
+.book-browser + .book-list > .book-count { justify-content:space-between; min-height:36px; }
+@media (max-width:350px) {
+  .book-category { gap:5px; padding:7px; }
+  .book-category .muscle-art { width:28px; height:28px; }
+}
+

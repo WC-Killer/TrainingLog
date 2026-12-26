@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
                 String type = contentType(name);
                 if (type != null) {
                     try {
-                        return new WebResourceResponse(type, type.equals("image/png") ? null : "UTF-8",
+                        return new WebResourceResponse(type, type.startsWith("image/") || type.startsWith("font/") ? null : "UTF-8",
                                 getAssets().open(name));
                     } catch (IOException ignored) {
                         // Report unknown or missing resources as a local 404.
@@ -90,7 +90,8 @@ public final class MainActivity extends Activity {
         switch (name) {
             case "index.html": return "text/html";
             case "app.css":
-            case "fitness.css": return "text/css";
+            case "fitness.css":
+            case "editorial.css": return "text/css";
             case "shell.js":
             case "preferences.js":
             case "training.js":
@@ -98,6 +99,15 @@ public final class MainActivity extends Activity {
             case "fitness-model.js":
             case "exercises.js":
             case "fitness-ui.js": return "application/javascript";
+            case "dm-serif-display.ttf": return "font/ttf";
+            case "cover-1.webp":
+            case "cover-2.webp":
+            case "cover-3.webp":
+            case "cover-4.webp":
+            case "cover-5.webp":
+            case "cover-6.webp":
+            case "cover-7.webp":
+            case "cover-8.webp": return "image/webp";
             case "plates.png":
             case "icon.png": return "image/png";
             default: return null;

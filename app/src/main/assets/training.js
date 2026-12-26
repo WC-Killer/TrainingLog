@@ -32,9 +32,36 @@ function saveFitProfile(profile) {
     return false;
   }
 }
+function isCustomFitProfile(profile) {
+  // Older versions gave manually created actions a UUID without a custom flag.
+  const manualId=/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+  return fitMine(profile) && (profile.custom===true || manualId.test(profile.id));
+}
+
+function deleteFitAction(id) {
+  const profiles=loadFitProfiles();
+  const profile=profiles.find(item=>item.id===id);
+  if (!profile || profile.deleted || !isCustomFitProfile(profile)) return false;
+  const hasHistory=loadFit().some(row=>fitMine(row) &&
+    (row.exercises || []).some(exercise=>FitnessModel.idOf(exercise)===id));
+  // Keep a marker for referenced IDs so history cannot repopulate the library.
+  const next=profiles.filter(item=>item.id!==id);
+  if (hasHistory) next.push({...profile,deleted:true});
+  try {
+    localStorage.setItem(fitProfilesKey,JSON.stringify(next));
+  } catch (_) {
+    toast("删除失败，请检查设备存储空间");
+    return false;
+  }
+  toast("已从动作库删除");
+  return true;
+}
+
 window.FitnessUI.init({
   esc, records:loadFit, profiles:loadFitProfiles, owner:fitOwner, today:fitTodayStr,
-  open:openOverlay,close:closeOverlay,
+  open:openOverlay,close:closeOverlay,confirm:appConfirm,
+  canDeleteAction:id=>loadFitProfiles().some(profile=>profile.id===id&&!profile.deleted&&isCustomFitProfile(profile)),
+  deleteAction:deleteFitAction,
   saveAction:(id,{name,kind,basis,muscle})=>{
     const model=window.FitnessModel, list=loadFit();
     const profiles=loadFitProfiles(), catalog=window.FitnessUI.catalog().filter(item=>!item.guide?.cardio);
@@ -50,7 +77,8 @@ window.FitnessUI.init({
     const updated=Math.max(Date.now(),(previous?.latest||0)+1,(previous?.defaults?.updatedAt||0)+1,(anchor?._upd||0)+1);
     const defaults={kind,basis,muscle,updatedAt:updated}, aliases=[...new Set([...(previous?.aliases||[]),name])];
     if (!anchor || profiles.some(item=>item.id===id)) {
-      if (!saveFitProfile({id:actionId,name,aliases,latest:updated,defaults,_author:fitOwner()||undefined})) return false;
+      if (!saveFitProfile({id:actionId,name,aliases,latest:updated,defaults,
+        custom:!id || previous?.custom || undefined,_author:fitOwner()||undefined})) return false;
     }
     if (anchor) {
       anchor.exercises=anchor.exercises.map(ex=>model.idOf(ex)===id ? {...ex,actionId,label:name,
@@ -129,7 +157,7 @@ function fitSetHTML(set, actionIndex, setIndex) {
 function fitExRowHTML(ex, i) {
   const sets = (ex.setList || []).map((set,index) => fitSetHTML(set,i,index)).join("");
   return '<div class="fit-ex" data-i="' + i + '"><div class="fit-ex-top">' +
-    '<span class="editor-muscle"></span><input type="text" class="fit-ex-name" aria-label="动作名称" placeholder="动作名称" value="' + esc(ex.name || "") + '">' +
+    '<span class="editor-index" aria-hidden="true">'+String(i+1).padStart(2,"0")+'</span><span class="editor-muscle"></span><input type="text" class="fit-ex-name" aria-label="动作名称" placeholder="动作名称" value="' + esc(ex.name || "") + '">' +
     '<details class="fit-editor-menu"><summary aria-label="动作操作">⋯</summary>' +
     '<button type="button" class="fit-edit-text" data-del="' + i + '">删除动作</button></details></div>' +
     window.FitnessUI.setupHTML() + '<div class="fit-editor-columns"><span>组</span><span>上次</span><span>重量 ('+weightUnit()+')</span><span>次数</span></div>' +

@@ -1,12 +1,14 @@
 "use strict";
 
-const themes = {graphite:"青柠", sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
+const themes = {paper:"纸刊", graphite:"青柠", sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
 const modes = {system:"跟随系统", light:"浅色", dark:"深色"};
+const numeralStyles = {serif:"衬线", sans:"无衬线", mono:"等宽"};
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const previousTheme = localStorage.getItem("our_theme");
 const preferences = {
-  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "graphite",
-  mode: localStorage.getItem("training_color_mode") || (!previousTheme || previousTheme === "midnight" ? "dark" : "system"),
+  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "paper",
+  mode: localStorage.getItem("training_color_mode") || (previousTheme === "midnight" ? "dark" : "system"),
+  numerals: localStorage.getItem("training_numerals"),
   unit: localStorage.getItem("training_weight_unit") === "lb" ? "lb" : "kg",
 };
 const versionName = window.TrainingDevice?.versionName() || document.querySelector('meta[name="app-version"]').content;
@@ -34,11 +36,14 @@ function currentMode() {
 function applyAppearance() {
   const mode = currentMode();
   const isDark = mode === "dark" || (mode === "system" && systemDark.matches);
-  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "graphite";
+  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "paper";
   const root = document.documentElement;
   root.dataset.theme = isDark ? "midnight" : theme;
   root.dataset.dark = String(isDark);
   root.dataset.palette = theme;
+  const numerals = Object.hasOwn(numeralStyles,preferences.numerals) ? preferences.numerals : "serif";
+  root.dataset.numerals = numerals;
+  byId("mineNumerals").textContent = numeralStyles[numerals];
   window.TrainingDevice?.appearance(isDark, getComputedStyle(root).getPropertyValue("--bg").trim());
   byId("mineAppearance").textContent = themes[theme] + " · " + modes[mode];
 }
@@ -67,6 +72,13 @@ const panels = {
   appearance: {
     title: "外观设置",
     render: appearanceOptions,
+  },
+  numerals: {
+    title: "数字字体",
+    render: () => '<div class="numeral-options">'+Object.entries(numeralStyles).map(([value,label]) =>
+      '<label class="numeral-option"><span>'+label+'</span><b data-number-sample="'+value+'">10,480</b>'+
+      '<input type="radio" name="numerals" value="'+value+'"'+
+      (document.documentElement.dataset.numerals===value?" checked":"")+'></label>').join("")+'</div>',
   },
   units: {
     title: "重量单位",
@@ -197,7 +209,7 @@ window.importTrainingBackup = async raw => {
 };
 
 byId("mineSettingsContent").addEventListener("change", event => {
-  const keys = {theme:"our_theme",mode:"training_color_mode",unit:"training_weight_unit"};
+  const keys = {theme:"our_theme",mode:"training_color_mode",unit:"training_weight_unit",numerals:"training_numerals"};
   const {name,value} = event.target;
   if (!Object.hasOwn(keys,name)) return;
   if (name==="theme") localStorage.setItem(keys.mode,currentMode());
