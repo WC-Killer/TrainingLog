@@ -78,6 +78,7 @@ window.FitnessUI.init({
     const defaults={kind,basis,muscle,updatedAt:updated}, aliases=[...new Set([...(previous?.aliases||[]),name])];
     if (!anchor || profiles.some(item=>item.id===id)) {
       if (!saveFitProfile({id:actionId,name,aliases,latest:updated,defaults,
+        importKey:previous?.importKey,transferKeys:previous?.transferKeys,
         custom:!id || previous?.custom || undefined,_author:fitOwner()||undefined})) return false;
     }
     if (anchor) {
@@ -738,7 +739,10 @@ if (document.getElementById("fitParts")) {
   document.getElementById("fitForm").addEventListener("input",event=>{
     event.target.removeAttribute("aria-invalid");
     const error=event.target.parentElement.querySelector(".fit-field-error");
-    if (error) error.remove();
+    if (error) {
+      if (event.target.getAttribute("aria-describedby")===error.id) event.target.removeAttribute("aria-describedby");
+      error.remove();
+    }
     document.getElementById("fitSaveError").textContent="";
     const rowError=event.target.closest(".fit-ex")?.querySelector("[data-fit-row-error]");
     if (rowError) rowError.textContent="";
@@ -752,8 +756,10 @@ if (document.getElementById("fitParts")) {
       if (!invalid.parentElement.querySelector(".fit-field-error")) {
         const hint=document.createElement("small");
         hint.className="fit-field-error";
+        hint.id="fitInvalidFieldMessage";
         hint.textContent=invalid.validationMessage;
         invalid.parentElement.append(hint);
+        invalid.setAttribute("aria-describedby",hint.id);
       }
       invalid.focus();
       invalid.scrollIntoView({block:"center"});
@@ -763,7 +769,9 @@ if (document.getElementById("fitParts")) {
       !row.querySelector(".fit-ex-name").value.trim() && [...row.querySelectorAll(".fit-set input")].some(field=>field.value));
     if (unnamed) {
       unnamed.querySelector("[data-fit-row-error]").textContent="请为这组数据填写动作名。";
-      unnamed.querySelector(".fit-ex-name").focus();
+      const field=unnamed.querySelector(".fit-ex-name");
+      field.focus();
+      field.scrollIntoView({block:"center"});
       return;
     }
     const exs = collectFitExs();
@@ -772,7 +780,9 @@ if (document.getElementById("fitParts")) {
         row.querySelector(".fit-ex-name").value.trim() && ![...row.querySelectorAll(".fit-set input")].some(input=>input.value));
       if(missing) {
         missing.querySelector("[data-fit-row-error]").textContent="填写训练数据，或移除未练的动作。";
-        missing.querySelector(".fit-reps")?.focus();
+        const field=missing.querySelector(".fit-reps");
+        field?.focus();
+        field?.scrollIntoView({block:"center"});
         return;
       }
     }
@@ -795,6 +805,11 @@ if (document.getElementById("fitParts")) {
       const idx = arr.findIndex(x => x.id === fitEditingId);
       if (idx < 0 || !fitMine(arr[idx])) { saveError("这条记录已不可编辑。"); return; }
       if ((arr[idx]._upd||0)!==fitEditingVersion) { saveError("这条记录已在其他位置更新。当前输入仍保留，请核对新记录再修改。"); return; }
+      for(const ex of obj.exercises) {
+        const previous=arr[idx].exercises?.filter(old=>old.actionId===ex.actionId);
+        if(previous?.length===1 && previous[0].transferDecision && previous[0].kind===ex.kind)
+          ex.transferDecision=previous[0].transferDecision;
+      }
       obj._upd = Math.max(nowTs,(arr[idx]._upd || 0)+1);
       arr[idx] = obj;
     } else {

@@ -13,6 +13,11 @@
             android:authorities="com.liuyuansong.traininglog.update"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <provider
+            android:name="com.liuyuansong.traininglog.TrainingShareProvider"
+            android:authorities="com.liuyuansong.traininglog.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name="com.liuyuansong.traininglog.MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

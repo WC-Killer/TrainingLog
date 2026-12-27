@@ -24,14 +24,6 @@
   --accent:#a93021; --signal:#ba3626; --on-signal:#ffffff;
   --tint:#f1ded4; --line:#c8bda9; --divider:#d5ccb9; --hero-tone:#a93021;
 }
-:root[data-dark="true"][data-palette="paper"],
-:root[data-dark="true"] [data-palette="paper"] {
-  --bg:#1c1814; --card:#27211b; --surface:#352c23; --tile:#27211b;
-  --ink:#fff2e2; --ink-soft:#e0cebc; --muted:#c5b19d;
-  --accent:#ffa38c; --signal:#f6a088; --on-signal:#28130d;
-  --tint:#4a2c24; --line:#665246; --divider:#4e4135; --hero-tone:#ffa38c;
-}
-
 :root[data-cover="1"] { --daily-cover:url("cover-1.webp"); }
 :root[data-cover="2"] { --daily-cover:url("cover-2.webp"); }
 :root[data-cover="3"] { --daily-cover:url("cover-3.webp"); }
@@ -81,7 +73,6 @@
 }
 .empty-session .workout-cover { min-height:172px; justify-content:initial; }
 .empty-session .workout-cover::after { grid-row:1; }
-:root[data-dark="true"] .workout-cover::after { filter:brightness(.83) sepia(.08); }
 .session-label {
   grid-column:1/-1;
   gap:5px 8px; padding-bottom:5px;
@@ -186,9 +177,6 @@
 .mine-identity .app-mark { border-radius:var(--print-corner); }
 .mine-group h2 { margin-bottom:5px; }
 .mine-row { min-height:52px; }
-.mode-switch, .mode-switch span, .palette-row, .palette-sample, .palette-sample b { border-radius:var(--print-corner); }
-.palette-row { min-height:56px; padding-block:6px; }
-.palette-sample { height:44px; }
 .numeral-options { margin-top:16px; border:1px solid var(--line); }
 .numeral-option {
   display:grid; grid-template-columns:minmax(3rem,1fr) auto 24px; align-items:center;
@@ -521,4 +509,139 @@
   .book-category { gap:5px; padding:7px; }
   .book-category .muscle-art { width:28px; height:28px; }
 }
+
+
+/* Paper typography and legibility */
+:root { --control-border:color-mix(in srgb,var(--ink-soft) 65%,var(--card)); }
+:root[data-palette="paper"] {
+  --masthead:"Noto Serif SC","Songti SC",SimSun,serif;
+  --print-rule:color-mix(in srgb,var(--ink) 80%,var(--bg));
+}
+.app-header h1, .app-header:not([data-screen="record"]) h1 {
+  font-size:clamp(1.66rem,7.7vw,2.12rem);
+  font-weight:800;
+}
+#pageKicker { letter-spacing:.12em; }
+.workout-cover,.empty-session .workout-cover { padding:14px; }
+.cover-copy { padding-right:9px; }
+.session-numbers, :root[data-dark="false"] .workout-cover .session-numbers {
+  font-size:.86rem; line-height:1.45;
+}
+.session-parts { margin-top:25px; }
+.fit-session-action .movement-name { line-height:1.45; }
+.exercise-volume { color:var(--ink-soft); max-width:32%; }
+.fit-session-sets .set-line { line-height:1.4; }
+.book-category strong { font-size:1rem; }
+.book-category small { font-size:.78rem; }
+.book-category:focus-visible, .fit-session-action:focus-visible,
+.fit-editor-menu summary:focus-visible, .fit-select-trigger:focus-visible,
+.stats-quick-range button:focus-visible, .fit-editor :is(input,button):focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+
+/* Touch targets and separation between entering values and editing a set */
+#fitAddToggle { width:48px; min-height:48px; }
+#calendarControls .cal-nav { width:48px; min-height:48px; }
+#calendarControls .cal-title, #bookCreate:not([hidden]), #fitEditorBack,
+.fit-editor :is(.fit-num input,.fit-editor-reference,.fit-editor-menu summary,.fit-edit-text,.fit-tool-sm),
+.stats-quick-range button, .mine-page .mine-row, .book-subpage-head button,
+.set-menu button, .delete-custom-action { min-height:48px; }
+#fitEditorBack { width:48px; }
+.fit-editor .fit-editor-menu summary {
+  min-width:48px; border-radius:2px;
+  background:var(--surface); border:1px solid var(--divider);
+}
+.fit-editor .fit-editor-menu[open] summary { border-color:var(--control-border); }
+.fit-editor :is(.fit-set,.fit-editor-columns) {
+  grid-template-columns:22px minmax(0,1.02fr) minmax(0,1fr) minmax(0,.88fr) 48px;
+  gap:6px;
+}
+.fit-editor .fit-num input:not([readonly]) { border-color:var(--control-border); }
+.fit-editor .fit-num input:focus { border-color:var(--accent); }
+.fit-editor .fit-num input[aria-invalid="true"] { border-color:var(--danger); }
+.fit-editor-body { scroll-padding-block:16px; }
+.fit-editor :is(input,button,summary) { scroll-margin-block:10px; }
+.fit-editor .fit-set-tools { gap:12px; margin-top:10px; border-top:1px solid var(--divider); }
+.fit-set-tools button:first-child { font-weight:700; }
+.fit-editor .set-menu button { text-align:start; padding-inline:9px; }
+.fit-editor .fit-editor-footer { border-top:2px solid var(--ink); }
+.fit-action-sheet .fit-settings-secondary { margin-top:14px; }
+@media (max-width:360px) {
+  .workout-cover,.empty-session .workout-cover { padding:11px; }
+  .fit-editor :is(.fit-set,.fit-editor-columns) {
+    grid-template-columns:17px minmax(0,1fr) minmax(0,1fr) minmax(0,.86fr) 48px;
+    gap:4px;
+  }
+}
+
+/* A single clear path to secondary ranges */
+.stats-extra-range .fit-select-trigger,
+.book-browser .book-gear .fit-select-trigger,
+.fit-library-search { border-color:var(--control-border); }
+.stats-extra-range .fit-select-trigger {
+  min-height:50px; font-weight:650; font-size:.79rem;
+}
+.fit-stats-section.stats-graph { border-color:var(--print-rule); }
+.fit-trend-pan:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
+/* Review the impact of a file before approving existing restore or merge behavior */
+.backup-modes { margin:0 0 15px; }
+.backup-modes > div { padding:10px 0; border-bottom:1px solid var(--divider); }
+.backup-modes dt { font-weight:750; color:var(--ink); }
+.backup-modes dd { margin:4px 0 0; color:var(--ink-soft); font-size:.86rem; }
+.transfer-entry .mine-buttons .btn { min-height:48px; }
+.transfer-plan { scroll-margin-block:12px; }
+.transfer-plan h3,.transfer-plan h4 { font-family:var(--masthead); font-weight:800; }
+.transfer-plan h4 { margin:16px 0 4px; font-size:1rem; }
+.transfer-plan h3 { margin:0 0 4px; }
+.transfer-plan h3 + p { margin:0 0 9px; font-size:.84rem; }
+.transfer-totals {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  border:1px solid var(--print-rule); margin:10px 0 15px;
+}
+.transfer-totals > div { display:grid; gap:2px; padding:9px 7px; text-align:center; }
+.transfer-totals > div + div { border-left:1px solid var(--divider); }
+.transfer-totals span,.transfer-totals small { color:var(--ink-soft); font-size:.76rem; }
+.transfer-totals strong { color:var(--accent); font:400 1.55rem/1.05 var(--numbers); }
+.transfer-plan [data-conflicts] label, .transfer-plan select,
+.transfer-plan button:not(.btn) { min-height:48px; }
+.transfer-actions { border-top:1px solid var(--line); padding-top:11px; }
+.transfer-plan [data-kinds] { scroll-margin-block:10px; }
+
+
+
+.fit-session-actions { margin-left:auto; display:flex; gap:6px; align-items:center; }
+.fit-session-actions .fit-session-edit {
+  min-height:48px; margin-left:0; white-space:nowrap; text-decoration:none; padding-inline:4px;
+}
+.fit-session-actions [data-fit-share] { color:var(--accent); font-weight:700; }
+.training-share-sheet {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  overflow:hidden; background:var(--bg);
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+.training-share-sheet .fit-action-head {
+  display:flex; align-items:center; gap:8px; background:var(--bg);
+}
+.training-share-sheet .fit-action-head .fit-link { min-height:48px; }
+.training-share-preview {
+  min-height:0; overflow:auto; overscroll-behavior:contain;
+  padding:12px 2px;
+}
+#trainingShareImage:not([hidden]) {
+  display:block; width:min(100%,460px); height:auto; margin-inline:auto;
+  border:1px solid var(--line); background:#f4eee3;
+}
+.training-share-footer {
+  border-top:1px solid var(--print-rule);
+  padding-top:10px;
+}
+.training-share-footer > .btn { display:block; width:100%; min-height:48px; }
+.training-share-pages:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;
+}
+.training-share-pages .fit-link { min-height:48px; }
+.training-share-pages .fit-link:disabled, #shareSend:disabled { opacity:.48; }
+#shareStatus { margin-bottom:0; }
+
 

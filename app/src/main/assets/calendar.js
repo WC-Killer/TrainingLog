@@ -124,6 +124,11 @@ byId("fitCal").addEventListener("click", async event => {
     return;
   }
   const {calYear, calMon, calDay, fitEdit} = target.dataset;
+  if (target.hasAttribute("data-fit-share")) {
+    const record=loadFit().find(row=>row.id===target.dataset.fitShare&&fitMine(row));
+    if (record) showTrainingShare(record,target);
+    return;
+  }
   if (target.matches("[data-start-log]")) {
     openNewFit(calendar.selected);
   } else if (calYear) {
@@ -205,6 +210,8 @@ function updateDailyCover() {
 document.addEventListener("visibilitychange",()=>{if(!document.hidden) updateDailyCover();});
 updateDailyCover();
 
+const runnerArt='<svg aria-hidden="true" class="runner-art" viewBox="0 0 232 240"><use href="#bell-runner"/></svg>';
+
 function emptyDay(date, all) {
   const completed = all.filter(row=>row?.done && /^\d{4}-\d{2}-\d{2}$/.test(row.date));
   const recent = [...new Set(completed.map(row=>row.date))].sort().reverse().slice(0,3);
@@ -219,7 +226,7 @@ function emptyDay(date, all) {
   }).join("");
   return '<section class="cal-detail empty-session"><div class="workout-cover">'+
     '<div class="empty-cover-copy"><time>'+readableDate(date)+'</time><h2>'+(all.length?"还没有训练":"第一次训练")+'</h2>'+
-    '<button type="button" class="start-log" data-start-log>＋ 开始记录</button></div></div>'+
+    '<button type="button" class="start-log" data-start-log>＋ 开始记录</button></div>'+runnerArt+'</div>'+
     (links?'<h3 class="recent-label">最近训练</h3>'+links:"")+'</section>';
 }
 
@@ -245,13 +252,25 @@ function sessionExercise(exercise, mine, muscle, position) {
     '<span class="movement-name">'+name+'<small>'+esc(meta)+'</small></span>'+
     (volume===null?"":'<span class="exercise-volume">'+formatLoad(shownWeight(volume))+' '+weightUnit()+'</span>')+
     muscleIcon(muscle);
+  const layout=name.length>9 || formatLoad(shownWeight(volume)).length>7 ? " expanded" : "";
   const head=mine && exercise.name
-    ? '<button type="button" class="fit-session-action" data-open-action="'+esc(FitnessModel.idOf(exercise))+'">'+title+
+    ? '<button type="button" class="fit-session-action'+layout+'" data-open-action="'+esc(FitnessModel.idOf(exercise))+'">'+title+
       '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-next"/></svg></button>'
-    : '<div class="fit-session-action">'+title+'</div>';
+    : '<div class="fit-session-action'+layout+'">'+title+'</div>';
   const lines=sets.map((set,index)=>sessionSet(set,exercise.kind,index+1)+
     (set.drops || []).filter(Boolean).map(drop=>sessionSet(drop,exercise.kind,index+1,true)).join("")).join("");
   return '<section class="fit-session-exercise">'+head+'<div class="fit-session-sets">'+lines+'</div></section>';
+}
+
+// Render a separate metric row only in the glass theme. Values come from the same session totals.
+function glassSummary(exercises,total,minutes,count) {
+  const metrics=[];
+  if (exercises.length) metrics.push([exercises.length,"动作"],[total.sets,"组数"]);
+  else if (count) metrics.push([count,"有氧项目"]);
+  if (minutes) metrics.push([minutes,"分钟"]);
+  else if (total.reps!==null && exercises.length) metrics.push([total.reps,"次数"]);
+  return '<div class="glass-metrics">'+metrics.map(([n,label])=>
+    '<div><span>'+label+'</span><b>'+formatLoad(n)+'</b></div>').join("")+'</div>';
 }
 
 function fitDayDetailHTML(date) {
@@ -273,17 +292,22 @@ function fitDayDetailHTML(date) {
     if (minutes) summary.push(formatLoad(minutes)+" 分钟");
     else if (total.reps!==null) summary.push(formatLoad(total.reps)+" 次");
     const volume=total.volume===null ? "" : formatLoad(shownWeight(total.volume));
-    const title=volume ? '<span class="cover-label">训练容量</span><strong class="volume'+(volume.length>7?' compact':'')+'">'+
+    const title=volume ? '<span class="cover-label">训练容量</span><strong class="volume'+(volume.length>7?' compact':volume.length>5?' wide':'')+'">'+
       volume+' <small>'+weightUnit()+'</small></strong>' : '<h2>'+esc(parts.join(" · ") || "训练记录")+'</h2>';
     const heading='<div class="session-label"><time datetime="'+date+'">'+readableDate(date)+'</time>'+
       '<span class="session-state'+(record.done?" done":"")+'">'+(record.done?"已完成":"计划中")+'</span>'+
-      (mine?'<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">'+
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15Z"/></svg>编辑</button>':"")+'</div>';
+      (mine?'<div class="fit-session-actions"><button type="button" class="fit-session-edit" data-fit-share="'+esc(record.id)+'">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 11v9h14v-9"/></svg>分享</button>'+
+      '<button type="button" class="fit-session-edit" data-fit-edit="'+esc(record.id)+'">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15Z"/></svg>编辑</button></div>':"")+'</div>';
     const rows=exercises.map((ex,index)=>sessionExercise(ex,mine,resolveMuscle(ex),index+1)).join("");
     const count=exercises.length+cardio.length;
     const detailTitle=count?'<h3 class="session-parts">动作明细 <small>共 '+count+' 项</small></h3>':"";
+    const glass=document.documentElement.dataset.palette==="glass";
+    const info=glass ? (volume && parts.length?'<span class="glass-parts">'+esc(parts.join(" · "))+'</span>':"")
+      : '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div>';
     return '<article class="fit-session"><header class="workout-cover">'+heading+'<div class="cover-copy">'+title+
-      '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div></div></header>'+
+      info+'</div>'+(glass?glassSummary(exercises,total,minutes,count):runnerArt)+'</header>'+
       detailTitle+rows+FitnessUI.cardioSummary(cardio,exercises.length)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
   });
   return '<div class="cal-detail fit-session-list">'+sessions.join("")+'</div>';

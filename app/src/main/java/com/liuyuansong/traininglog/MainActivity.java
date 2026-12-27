@@ -91,11 +91,14 @@ public final class MainActivity extends Activity {
             case "index.html": return "text/html";
             case "app.css":
             case "fitness.css":
-            case "editorial.css": return "text/css";
+            case "editorial.css":
+            case "themes.css":
+            case "glass.css": return "text/css";
             case "shell.js":
             case "preferences.js":
             case "training.js":
             case "calendar.js":
+            case "sharing.js":
             case "fitness-model.js":
             case "exercises.js":
             case "fitness-ui.js": return "application/javascript";
@@ -107,7 +110,12 @@ public final class MainActivity extends Activity {
             case "cover-5.webp":
             case "cover-6.webp":
             case "cover-7.webp":
-            case "cover-8.webp": return "image/webp";
+            case "cover-8.webp":
+            case "theme-paper.webp":
+            case "theme-pop.webp":
+            case "theme-glass.webp":
+            case "tide.webp":
+            case "crystal.webp": return "image/webp";
             case "plates.png":
             case "icon.png": return "image/png";
             default: return null;
@@ -115,6 +123,24 @@ public final class MainActivity extends Activity {
     }
 
     private final class TrainingDevice {
+        @JavascriptInterface
+        public boolean shareTrainingImage(String image) {
+            try {
+                Intent send = TrainingShareProvider.createImageIntent(MainActivity.this, image);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    try {
+                        startActivity(Intent.createChooser(send, "分享训练"));
+                    } catch (RuntimeException error) {
+                        notifyUser("无法打开分享面板");
+                    }
+                });
+                return true;
+            } catch (IOException | RuntimeException error) {
+                return false;
+            }
+        }
+
         @JavascriptInterface
         public String versionName() {
             try {

@@ -137,6 +137,7 @@
     byId("calendarControls").hidden=page!=="record";
     byId("screenTitle").textContent=({record:"训练日记",history:"动作库",stats:"数据统计",mine:"我的"})[page];
     byId("screenTitle").closest(".app-header").dataset.screen=page;
+    matchSystemBars();
     const kicker=byId("pageKicker");
     kicker.textContent=({record:kicker.dataset.period || "训练记录",history:"动作索引",stats:"训练报告",mine:"应用设置"})[page];
     byId("bookCreate").hidden=page!=="history";
@@ -226,13 +227,15 @@
     const clipId=panel.id+"-clip";
     const plot=panel.querySelector(".fit-trend-plot"), svg=plot.querySelector("svg");
     const tip=plot.querySelector("output"), pan=panel.querySelector(".fit-trend-pan");
-    const bars=panel.id==="fitStatsTrend";
+    const glassPlot=panel.id==="fitStatsTrend" && document.documentElement.dataset.palette==="glass";
+    const bars=panel.id==="fitStatsTrend" && !glassPlot;
     plot.classList.toggle("bar-trend",bars);
     const measure=document.createElement("canvas").getContext("2d");
     const formatTick=new Intl.NumberFormat("zh-CN",{maximumFractionDigits:4});
     const scientificTick=new Intl.NumberFormat("zh-CN",{notation:"scientific",maximumSignificantDigits:10});
     const first=points[0].day, last=points.at(-1).day;
-    const recentStart=points[Math.max(0,points.length-recentTrendPoints)].day;
+    const capsuleBars=bars && document.documentElement.dataset.palette==="pop";
+    const recentStart=points[Math.max(0,points.length-(capsuleBars?7:recentTrendPoints))].day;
     const span=Math.max(1,last-recentStart);
     const latest=Math.max(first,last-span);
     const scrollable=latest>first;
@@ -255,7 +258,7 @@
       const visible=points.slice(from,endIndex);
       const segment=points.slice(Math.max(0,from-1),Math.min(points.length,endIndex+1));
       const ticks=trendTicks(visible.length?visible:segment,unit==="场" || unit==="组");
-      if (bars && ticks[0]>0) ticks.unshift(0);
+      if ((bars || glassPlot) && ticks[0]>0) ticks.unshift(0);
       const min=ticks[0], max=ticks.at(-1);
       const font=getComputedStyle(svg);
       measure.font="11px "+font.fontFamily;
@@ -264,7 +267,7 @@
       if (labelWidth()>width*.42) labels=ticks.map(value=>scientificTick.format(value));
       const left=Math.max(36,Math.ceil(labelWidth())+15);
       const right=width-21, inner=right-left;
-      const sideInset=bars?14:0;
+      const sideInset=capsuleBars?20:bars?14:glassPlot?5:0;
       const x=day=>last===first?left+inner/2:left+sideInset+(day-start)*(inner-2*sideInset)/span;
       const y=value=>bottom-(value-min)*(bottom-top)/(max-min);
       const days=visible.length?[...new Set(visible.map(point=>point.day))]:[Math.ceil(start),Math.floor(end)];
@@ -288,10 +291,15 @@
       const chart=bars?visibleCoords.map((point,index)=>{
         const previous=visibleCoords[index-1];
         const following=visibleCoords[index+1];
-        const space=Math.min(previous?point.x-previous.x:32,following?following.x-point.x:32);
+        const limit=capsuleBars?48:32;
+        const space=Math.min(previous?point.x-previous.x:limit,following?following.x-point.x:limit,capsuleBars?limit:Infinity);
         const barWidth=Math.max(2,Math.floor(space*.78));
         const featured=point.index===(selectionVisible?focusIndex:points.length-1);
-        return '<rect class="trend-bar'+(featured?' featured':'')+
+        const rounded=capsuleBars && barWidth>=3;
+        const radius=rounded ? barWidth/2 : 0;
+        const track=rounded ? '<rect class="trend-track" x="'+(point.x-radius)+'" y="'+top+'" width="'+barWidth+
+          '" height="'+(bottom-top)+'" rx="'+radius+'" data-trend-bar="'+point.index+'"/>' : "";
+        return track+'<rect rx="'+radius+'" class="trend-bar'+(featured?' featured':'')+
           '" data-trend-bar="'+point.index+'" x="'+(point.x-barWidth/2)+'" y="'+point.y+'" width="'+barWidth+
           '" height="'+Math.max(1,bottom-point.y)+'"/>';
       }).join(""):
@@ -366,6 +374,7 @@
     plot.addEventListener("pointerup",event=>{
       if (pointer?.id!==event.pointerId) return;
       if (!pointer.mode && pointer.near>=0) choose(pointer.near);
+      else if (!pointer.mode && glassPlot) choose(nearest(pointer.x-plot.getBoundingClientRect().left,0,Infinity,true));
       pointer=null;
     });
     plot.addEventListener("pointercancel",()=>{pointer=null;});
@@ -410,7 +419,7 @@
   function searchBox(attribute, query, placeholder) {
     return '<div class="fit-library-search" role="search">'+
       '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'+
-      '<input type="search" '+attribute+' aria-label="搜索动作" placeholder="'+placeholder+'" value="'+esc(query)+'">'+
+      '<input type="search" '+attribute+' aria-label="'+esc(placeholder)+'" placeholder="'+esc(placeholder)+'" value="'+esc(query)+'">'+
       '<button type="button" class="fit-library-clear" aria-label="清除搜索" data-fit-clear-search>×</button></div>';
   }
   function gearSelect(gear) {
@@ -990,7 +999,7 @@
     const quickRanges=[["week","本周"],["month","本月"],["all","全部"]];
     return '<div class="fit-stats-toolbar"><div class="stats-range-line"><div class="stats-quick-range" role="group" aria-label="快捷日期范围">'+
       quickRanges.map(([key,label])=>'<button type="button" data-quick-range="'+key+'" aria-pressed="'+(preset===key)+'">'+label+'</button>').join("")+
-      '</div><div class="stats-extra-range"><select aria-label="其他日期范围" data-range="stats">'+
+      '</div><div class="stats-extra-range"><select aria-label="更多范围" data-range="stats">'+
       flatOptions(ranges.map(([key,label])=>[key,key==="all"?"全部时间":label]),preset)+'</select></div></div>'+
       '<div class="fit-options fit-stats-custom"'+(preset==="custom"?"":" hidden")+'>'+
       '<label>开始日期<input type="date" data-date-key="start" data-for-range="stats" value="'+esc(start)+'"></label>'+
@@ -1072,12 +1081,24 @@
     }
     statsReport=M.summarize(records(),owner(),[start,end],today);
     const lastTraining = statsReport.last === today ? "今天" : statsReport.last;
-    box.innerHTML=statCards(statsReport,["sessions","volume","cardio"])+
-      (lastTraining ? '<p class="fit-stats-context">最近训练　'+esc(lastTraining)+'</p>' : "")+
-      '<section class="fit-section fit-trend fit-stats-section stats-graph"><div class="fit-trend-head"><h3>训练趋势</h3>'+
+    const overview=statCards(statsReport,["sessions","volume","cardio"]);
+    const context=lastTraining ? '<p class="fit-stats-context">最近训练　'+esc(lastTraining)+'</p>' : "";
+    const chart='<section class="fit-section fit-trend fit-stats-section stats-graph"><div class="fit-trend-head"><h3>训练趋势</h3>'+
       '<div class="fit-trend-controls"><select aria-label="趋势指标" data-stats-metric>'+
       flatOptions(statsTrends.map(key=>[key,statsLabels[key][0]]),statsMetric)+'</select></div></div>'+
-      '<div id="fitStatsTrend"></div></section>'+muscleCards(statsReport,today)+statCards(statsReport,["strength","sets","reps"]);
+      '<div id="fitStatsTrend"></div></section>';
+    const metrics=statCards(statsReport,["strength","sets","reps"]);
+    const muscles=muscleCards(statsReport,today);
+    switch (document.documentElement.dataset.palette) {
+      case "glass":
+        box.innerHTML=statCards(statsReport,["volume","sessions","cardio"])+chart+metrics+context+muscles;
+        break;
+      case "pop":
+        box.innerHTML=chart+overview+context+metrics+muscles;
+        break;
+      default:
+        box.innerHTML=overview+context+chart+muscles+metrics;
+    }
     renderStatsTrend();
     if (statsDetail && !byId("fitStatsView").classList.contains("closing")) renderStatsDetail();
   }
@@ -1349,8 +1370,10 @@
       trigger.setAttribute("aria-expanded","false");
       const caption=select.getAttribute("aria-label") || select.closest("label")?.firstChild?.textContent?.trim();
       const update=()=>{
-        trigger.textContent=select.selectedOptions[0]?.textContent || "";
-        trigger.setAttribute("aria-label",[caption,trigger.textContent].filter(Boolean).join(" · "));
+        const selected=select.selectedOptions[0]?.textContent || "";
+        const quick=select.dataset.range==="stats" && ["week","month","all"].includes(select.value);
+        trigger.textContent=quick?"更多范围":selected;
+        trigger.setAttribute("aria-label",quick?caption:[caption,selected].filter(Boolean).join(" · "));
         trigger.disabled=select.disabled;
       };
       update();

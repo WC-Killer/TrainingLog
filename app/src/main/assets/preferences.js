@@ -1,13 +1,15 @@
 "use strict";
 
-const themes = {paper:"纸刊", graphite:"青柠", sakura:"樱花", ocean:"海洋", mint:"薄荷", sunset:"日落"};
-const modes = {system:"跟随系统", light:"浅色", dark:"深色"};
+const themes = {
+  glass:{name:"潮汐玻璃",summary:"拟态玻璃 · 青蓝流光与晶透质感",numbers:"sans"},
+  paper:{name:"纸刊",summary:"米白纸色、朱红细线和衬线排版",numbers:"serif"},
+  pop:{name:"大力派",summary:"新粗野主义 · 撞色、圆角和运动插画",numbers:"sans"}
+};
 const numeralStyles = {serif:"衬线", sans:"无衬线", mono:"等宽"};
-const systemDark = matchMedia("(prefers-color-scheme: dark)");
-const previousTheme = localStorage.getItem("our_theme");
+const themeKey = "training_theme";
+const savedTheme = localStorage.getItem(themeKey);
 const preferences = {
-  theme: Object.hasOwn(themes,previousTheme) ? previousTheme : "paper",
-  mode: localStorage.getItem("training_color_mode") || (previousTheme === "midnight" ? "dark" : "system"),
+  theme: Object.hasOwn(themes,savedTheme) ? savedTheme : "paper",
   numerals: localStorage.getItem("training_numerals"),
   unit: localStorage.getItem("training_weight_unit") === "lb" ? "lb" : "kg",
 };
@@ -29,23 +31,23 @@ function inputKilograms(field) {
   return String(Number((Number(field.value) * kilogramsPerPound).toPrecision(14)));
 }
 
-function currentMode() {
-  return Object.hasOwn(modes, preferences.mode) ? preferences.mode : "system";
+function matchSystemBars() {
+  const root=document.documentElement;
+  root.dataset.screen=byId("screenTitle").closest(".app-header").dataset.screen;
+  const color=getComputedStyle(root).getPropertyValue(root.dataset.palette==="glass"?"--system-bar":"--bg").trim();
+  document.querySelector('meta[name="theme-color"]').content=color;
+  window.TrainingDevice?.appearance(root.dataset.palette==="glass",color);
 }
 
 function applyAppearance() {
-  const mode = currentMode();
-  const isDark = mode === "dark" || (mode === "system" && systemDark.matches);
-  const theme = Object.hasOwn(themes, preferences.theme) ? preferences.theme : "paper";
-  const root = document.documentElement;
-  root.dataset.theme = isDark ? "midnight" : theme;
-  root.dataset.dark = String(isDark);
-  root.dataset.palette = theme;
-  const numerals = Object.hasOwn(numeralStyles,preferences.numerals) ? preferences.numerals : "serif";
-  root.dataset.numerals = numerals;
-  byId("mineNumerals").textContent = numeralStyles[numerals];
-  window.TrainingDevice?.appearance(isDark, getComputedStyle(root).getPropertyValue("--bg").trim());
-  byId("mineAppearance").textContent = themes[theme] + " · " + modes[mode];
+  const theme=themes[preferences.theme];
+  const root=document.documentElement;
+  root.dataset.palette=preferences.theme;
+  const numerals=Object.hasOwn(numeralStyles,preferences.numerals)?preferences.numerals:theme.numbers;
+  root.dataset.numerals=numerals;
+  byId("mineNumerals").textContent=numeralStyles[numerals];
+  matchSystemBars();
+  byId("mineAppearance").textContent=theme.name;
 }
 
 function updateMine() {
@@ -60,13 +62,33 @@ function choiceList(name, choices, current) {
 }
 
 function appearanceOptions() {
-  const radio=(name,value,selected)=>'<input type="radio" name="'+name+'" value="'+value+'"'+(selected===value?" checked":"")+'>';
-  const modesHTML=Object.entries(modes).map(([id,name])=>'<label>'+radio("mode",id,currentMode())+'<span>'+name+'</span></label>').join("");
-  const themesHTML=Object.entries(themes).map(([id,name])=>
-    '<label class="palette-row" data-palette="'+id+'">'+
-    '<span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i><b>＋</b></span>'+
-    '<span class="palette-name">'+name+'</span>'+radio("theme",id,preferences.theme)+'</label>').join("");
-  return '<h3>显示模式</h3><div class="mode-switch">'+modesHTML+'</div><h3>主题颜色</h3><div class="palette-list">'+themesHTML+'</div>';
+  return '<div class="theme-gallery" role="group" aria-label="应用主题">'+Object.entries(themes).map(([id,theme])=>{
+    const selected=id===preferences.theme;
+    return '<button type="button" class="theme-card" data-use-theme="'+id+'" aria-pressed="'+selected+'">'+
+      '<img src="theme-'+id+'.webp" width="640" height="410" alt="" aria-hidden="true">'+
+      '<span class="theme-card-info"><span class="theme-card-copy"><strong>'+theme.name+'</strong>'+
+      '<small>'+theme.summary+'</small></span><span class="theme-card-action" aria-hidden="true">'+
+      (selected?"使用中":"应用")+'</span></span></button>';
+  }).join("")+'</div>';
+}
+
+function chooseTheme(id) {
+  if (!Object.hasOwn(themes,id) || preferences.theme===id) return;
+  try {
+    localStorage.setItem(themeKey,id);
+  } catch (_) {
+    toast("暂时无法保存主题");
+    return;
+  }
+  preferences.theme=id;
+  updateMine();
+  renderFitness();
+  for (const card of byId("mineSettingsContent").querySelectorAll("[data-use-theme]")) {
+    const active=card.dataset.useTheme===id;
+    card.setAttribute("aria-pressed",String(active));
+    card.querySelector(".theme-card-action").textContent=active?"使用中":"应用";
+  }
+  toast("已应用"+themes[id].name+"主题");
 }
 const panels = {
   appearance: {
@@ -87,7 +109,9 @@ const panels = {
   },
   backup: {
     title: "数据备份与恢复",
-    render: () => '<div class="card"><p>训练日记备份会替换本机数据。「我们的回忆」健身文件会先核对动作，再合并导入。</p>'+
+    render: () => '<div class="card transfer-entry"><dl class="backup-modes">'+
+      '<div><dt>恢复训练日记备份</dt><dd>确认后替换本机训练与动作资料。</dd></div>'+
+      '<div><dt>从「我们的回忆」导入</dt><dd>先预览和核对，再合并到本机。</dd></div></dl>'+
       '<div class="mine-buttons"><button type="button" class="btn" data-backup="export">导出备份</button>'+
       '<button type="button" class="btn ghost" data-backup="import">选择 JSON 文件</button></div>'+
       '<div id="trainingTransfer"></div>'+
@@ -219,8 +243,8 @@ function transferPlan(data) {
   const M=FitnessModel;
   const before=recordKeys.map(key=>localStorage.getItem(key));
   const [local,profiles]=before.map(value=>JSON.parse(value || "[]"));
-  const seen=new Set(local.map(row=>row.id));
-  const records=data.records.filter(row=>!seen.has(row.id));
+  const seen=new Map(local.map(row=>[row.id,row]));
+  const records=data.records;
   for (const row of records) {
     if(typeof row.done!=="boolean" || (row.memo!=null && typeof row.memo!=="string")) throw Error("训练状态或备注格式错误");
     for(const ex of row.exercises||[]){
@@ -234,34 +258,70 @@ function transferPlan(data) {
   const targets=ExerciseBook.merge(personal.filter(p=>!p.deleted)).filter(t=>!t.guide?.cardio)
     .map(t=>({...t,names:[t.name,...t.aliases,t.guide?.name,...(t.guide?.aliases||[])].map(transferKey).filter(Boolean)}));
   const source=M.catalogue(data.records,"",data.profiles);
+  const declared=new Map(data.profiles.map(p=>[p.id,p]));
   const used=new Set(records.flatMap(r=>(r.exercises||[]).map(M.idOf)));
-  // Skipped records need no decision. Only declared custom actions still travel when no record uses them.
-  const declared=new Set(data.profiles.map(p=>p.id));
-  const entries=source.map(item=>{
-    const linked=targets.find(t=>t.importKey===item.id);
+  const bySource=new Map(source.map(item=>{
+    const linked=targets.find(t=>Array.isArray(t.transferKeys)&&t.transferKeys.includes(item.id))
+      || targets.find(t=>t.importKey===item.id);
     const target=linked || matchTransferAction(item,targets);
-    return {item,target,needed:used.has(item.id)};
-  }).filter(entry=>entry.needed || (!entry.target && declared.has(entry.item.id)));
-  return {before,local,profiles,records,targets,entries,skipped:data.records.length-records.length};
+    return [item.id,{item,target,profile:declared.get(item.id),
+      standalone:!used.has(item.id) && declared.has(item.id) && !target}];
+  }));
+  const plan={before,local,profiles,targets,bySource,records:[],conflicts:[],kinds:new Map(),skipped:0};
+  for(const row of records) {
+    const existing=seen.get(row.id);
+    if(!existing) {plan.records.push(row);continue;}
+    const candidate=convertTraining(row,plan,null,existing);
+    if(trainingContent(candidate)===trainingContent(existing)) plan.skipped++;
+    else plan.conflicts.push({row,existing,replace:false});
+  }
+  plan.entries=activeEntries(plan);
+  return plan;
 }
 
-function materializeTransfer(plan) {
+function selectedRows(plan) {
+  return plan.records.concat(plan.conflicts.filter(c=>c.replace).map(c=>c.row));
+}
+function activeEntries(plan) {
+  const ids=new Set(selectedRows(plan).flatMap(row=>(row.exercises||[]).map(FitnessModel.idOf)));
+  return [...plan.bySource.values()].filter(e=>e.standalone || ids.has(e.item.id));
+}
+function trainingContent(row) {
+  // Ignore local timestamps, translated labels and derived set summaries.
   const M=FitnessModel;
-  const profiles=plan.profiles.slice(), mapping=new Map();
-  for (const {item,target} of plan.entries) {
-    let action=target;
-    if(!action) {
-      const source=item.defaults || item.recent || {};
-      action={id:crypto.randomUUID(),name:item.name,aliases:[...item.aliases],custom:true,importKey:item.id,
-        defaults:{kind:M.weightKind(source.kind),basis:M.weightBasis(source.basis),muscle:source.muscle||""}};
-      profiles.push(action);
-    }
-    mapping.set(item.id,action);
-  }
-  const records=plan.records.map(row=>{
-    const exercises=(row.exercises||[]).map(ex=>{
-      const action=mapping.get(M.idOf(ex));
+  const segment=g=>[M.numeric(g?.reps),M.numeric(g?.weight)];
+  return JSON.stringify([row.date,row.done,row.memo||"",[...new Set(row.parts||[])].sort(),
+    (row.exercises||[]).map(ex=>[M.idOf(ex),ex.kind,ex.basis,ex.historicalMuscle??ex.muscle??"",
+      M.setsOf(ex).map(g=>[segment(g),...(g?.drops||[]).map(segment)])]),
+    (row.cardio||[]).map(item=>[item.type,item.name||"",Object.entries(item.fields||{}).sort(([a],[b])=>a.localeCompare(b))])]);
+}
+function transferKind(ex,entry) {
+  const M=FitnessModel;
+  const preset=entry.target?.defaults || entry.target?.guide?.defaults || entry.target?.recent || entry.item.defaults || entry.item.recent;
+  const explicit=Object.hasOwn(M.kinds,ex.kind)?ex.kind:null;
+  const suggested=M.weightKind(preset?.kind);
+  const weighted=M.setsOf(ex).some(group=>[group,...(group.drops||[])].some(g=>M.numeric(g.weight)>0));
+  const uncertain=!explicit && weighted && suggested!=="load";
+  const required=uncertain && (suggested==="body" || !!entry.target?.guide || entry.profile?.defaults?.kind!==suggested);
+  return {suggested,required,review:uncertain || !!explicit && explicit!==suggested,
+    value:explicit || (required?"":suggested)};
+}
+
+function convertTraining(row,plan,mapping,existing) {
+    const M=FitnessModel;
+    const exercises=(row.exercises||[]).map((ex,i)=>{
+      const id=M.idOf(ex),entry=plan.bySource.get(id);
+      const action=mapping?.get(id) || entry.target || entry.item;
       const preset=action.defaults || action.recent || action.guide?.defaults || {};
+      const rule=transferKind(ex,entry);
+      let kind=plan.kinds.get(ex) ?? rule.value;
+      const prior=existing?.exercises?.[i];
+      const sourceKind=Object.hasOwn(M.kinds,ex.kind)?ex.kind:"unknown";
+      if(prior && M.idOf(prior)===action.id && prior.transferDecision===sourceKind && rule.review) {
+        kind=prior.kind;
+        plan.kinds.set(ex,kind);
+      }
+      if(mapping && !Object.hasOwn(M.kinds,kind)) throw Error("请确认负重类型");
       const segment=g=>{
         for(const key of ["reps","weight"]) if(g[key]!=null && g[key]!=="" && M.numeric(g[key])===null)
           throw Error("请检查 "+row.date+" 的重量和次数");
@@ -273,7 +333,9 @@ function materializeTransfer(plan) {
         if(part.weight!==null) weight=Math.max(weight??0,part.weight);
       // Preserve per-session overrides, but never replace the destination library defaults or aliases.
       return {name:action.name,label:action.name,actionId:action.id,defaults:action.defaults,
-        kind:Object.hasOwn(M.kinds,ex.kind)?ex.kind:M.weightKind(preset.kind),
+        ...(action.latest?{identityUpdatedAt:action.latest,aliases:[...action.aliases]}:{}),
+        transferDecision:rule.review?sourceKind:undefined,
+        kind,
         basis:Object.hasOwn(M.bases,ex.basis)?ex.basis:M.weightBasis(preset.basis),
         muscle:ex.muscle || preset.muscle || "",historicalMuscle:ex.historicalMuscle,beforeCorrection:ex.beforeCorrection,
         setList,sets:setList.length,reps:setList[0]?.reps??null,weight};
@@ -288,8 +350,41 @@ function materializeTransfer(plan) {
     if(cardio.length) parts.add("有氧");
     return {id:row.id,date:row.date,done:row.done,parts:[...parts],exercises,cardio,memo:row.memo||"",
       _upd:Number.isFinite(row._upd)?row._upd:Date.now()};
-  });
-  return [records.concat(plan.local),profiles];
+}
+
+function materializeTransfer(plan) {
+  const M=FitnessModel, profiles=plan.profiles.map(p=>({...p})),mapping=new Map();
+  for(const {item,target,manual} of activeEntries(plan)) {
+    let action=target;
+    if(!action) {
+      const source=item.defaults || item.recent || {};
+      action={id:crypto.randomUUID(),name:item.name,aliases:[...item.aliases],custom:true,importKey:item.id,
+        defaults:{kind:M.weightKind(source.kind),basis:M.weightBasis(source.basis),muscle:source.muscle||""}};
+      profiles.push(action);
+    }
+    if(manual || !target) {
+      // One source can have only one destination. Several source IDs may share it.
+      for(const p of profiles) {
+        if(Array.isArray(p.transferKeys))p.transferKeys=p.transferKeys.filter(k=>k!==item.id);
+      }
+      let profile=profiles.find(p=>p.id===action.id);
+      if(!profile) {
+        profile={id:action.id,name:action.name,aliases:[...action.aliases],defaults:action.defaults};
+        profiles.push(profile);
+      }
+      profile.transferKeys=[...(profile.transferKeys||[]),item.id];
+    }
+    mapping.set(item.id,action);
+  }
+  const added=plan.records.map(row=>convertTraining(row,plan,mapping));
+  const updates=new Map();
+  for(const {row,existing,replace} of plan.conflicts) {
+    if(!replace)continue;
+    const next=convertTraining(row,plan,mapping);
+    next._upd=Math.max(Date.now(),next._upd,(existing._upd||0)+1);
+    updates.set(row.id,next);
+  }
+  return [added.concat(plan.local.map(r=>updates.get(r.id)||r)),profiles];
 }
 
 function writeTrainingData(data) {
@@ -309,29 +404,98 @@ function writeTrainingData(data) {
   return true;
 }
 
+function transferSummary(row) {
+  const M=FitnessModel;
+  const movements=(row.exercises||[]).map(ex=>{
+    const segment=g=>(g?.weight??"—")+" kg × "+(g?.reps??"—");
+    const sets=M.setsOf(ex).map(g=>[g,...(g?.drops||[])].map(segment).join(" → ")).join(" / ");
+    return [ex.name,M.kinds[ex.kind],M.bases[ex.basis],ex.historicalMuscle??ex.muscle,sets].filter(Boolean).join(" · ");
+  });
+  const cardio=(row.cardio||[]).map(c=>[c.name||c.type,...Object.entries(c.fields||{}).map(([k,v])=>
+    (M.cardioFields[k]?.[0]||k)+" "+v)].join(" · "));
+  return [row.date+" · "+(row.done?"已完成":"计划中"),(row.parts||[]).join("、"),...movements,...cardio,row.memo]
+    .filter(Boolean).map(esc).join("<br>");
+}
+
 function previewTransfer(data) {
   const plan=transferPlan(data);
   const box=byId("trainingTransfer");
   if (!box || !byId("mineBackupStatus")) return;
-  if (!plan.records.length && !plan.entries.length) {
+  if (!plan.records.length && !plan.entries.length && !plan.conflicts.length) {
     backupStatus(plan.skipped?"这些训练已导入，本机数据未变动。":"没有可新增的训练或动作。");
     return;
   }
-  const summary=()=>{
-    const count=plan.entries.filter(e=>!e.target).length;
-    return "新增 "+plan.records.length+" 条训练（含 "+plan.records.filter(r=>!r.done).length+" 条计划），跳过 "+plan.skipped+
-      " 条同编号记录。对应已有动作 "+(plan.entries.length-count)+" 个，新建 "+count+" 个。";
-  };
-  box.innerHTML='<section class="transfer-plan"><h3>从我们的回忆导入</h3><p data-count></p>'+
-    (plan.entries.length?'<p>点动作可改选。已填的负重类型、单双侧和组次保留，缺失属性沿用所选动作设置。重量按 kg 读取。</p>':'')+
-    '<div data-rows></div><div class="mine-buttons"><button class="btn ghost" type="button" data-abort>取消</button>'+
+  box.innerHTML='<section class="transfer-plan" aria-labelledby="transferTitle">'+
+    '<h3 id="transferTitle" tabindex="-1">合并导入预览</h3><p>来自「我们的回忆」</p>'+
+    '<div class="transfer-totals" data-count aria-live="polite"></div>'+
+    '<div data-conflicts></div><div data-kinds></div>'+
+    '<h4 data-mapping-title>核对动作对应</h4><p data-help>点动作可改选，手动对应将用于下次导入。重量按 kg 读取。</p>'+
+    '<div data-rows></div><div class="mine-buttons transfer-actions"><button class="btn ghost" type="button" data-abort>取消</button>'+
     '<button class="btn" type="button" id="transferApply">确认合并</button></div></section>';
-  const rows=box.querySelector("[data-rows]");
-  const draw=()=>{
-    box.querySelector("[data-count]").textContent=summary();
+  const rows=box.querySelector("[data-rows]"),issues=box.querySelector("[data-kinds]");
+  const conflicts=box.querySelector("[data-conflicts]"),apply=byId("transferApply");
+  if(plan.conflicts.length) {
+    conflicts.innerHTML='<h3>同一训练有差异 · 默认保留本机</h3>'+
+      plan.conflicts.map(({row,existing},i)=>{
+        const a=existing._upd,b=row._upd;
+        const freshness=a && b && a!==b?(b>a?"文件较新":"本机较新"):"请核对内容";
+        return '<article><label><input type="checkbox" data-replace="'+i+'">'+esc(row.date)+' · 用文件替换</label>'+
+          '<details><summary>'+freshness+' · 对比内容</summary><b>本机</b><p>'+transferSummary(existing)+
+          '</p><b>文件</b><p>'+transferSummary(row)+'</p></details></article>';
+      }).join("");
+  }
+  let reviews=[];
+  function updateButton(){
+    const pending=reviews.filter(({ex,rule})=>!(plan.kinds.get(ex)??rule.value)).length;
+    apply.disabled=!!pending || !(selectedRows(plan).length || plan.entries.some(e=>!e.target));
+    apply.textContent=pending?"待确认负重 "+pending+" 项":"确认合并";
+  }
+  function draw(){
+    plan.entries=activeEntries(plan);
+    const selected=selectedRows(plan),count=plan.entries.filter(e=>!e.target).length;
+    const updates=selected.length-plan.records.length;
+    const totals=[["新增",plan.records.length],["替换",updates],["保留",plan.skipped+plan.conflicts.length-updates]];
+    box.querySelector("[data-count]").innerHTML=totals.map(([label,total])=>
+      '<div><span>'+label+'</span><strong>'+total+'</strong><small>条训练</small></div>').join("");
+    const help=box.querySelector("[data-help]");
+    help.hidden=!plan.entries.length;
+    box.querySelector("[data-mapping-title]").hidden=help.hidden;
+    help.textContent="对应已有动作 "+(plan.entries.length-count)+" 个 · 新建 "+count+" 个。点动作可改选，手动对应将用于下次导入。重量按 kg 读取。";
     rows.innerHTML=plan.entries.map(({item,target},i)=>
       '<button type="button" class="transfer-row" data-index="'+i+'"><span>'+esc(item.name)+'</span><b>'+
       (target?esc(target.name):"保留为自建动作")+' ›</b></button>').join("");
+    reviews=[];
+    for(const row of selected) for(const ex of row.exercises||[]){
+      const entry=plan.bySource.get(FitnessModel.idOf(ex));
+      const rule=transferKind(ex,entry);
+      if(rule.review)reviews.push({row,ex,rule});
+    }
+    issues.innerHTML=reviews.length?'<h3>核对负重类型</h3><p>普通负重计入容量，自重和辅助负重不计入。只调整本条训练，不改重量和次数。</p>'+
+      reviews.map(({row,ex,rule},i)=>{
+        const value=plan.kinds.get(ex)??rule.value;
+        return '<label>'+esc(row.date+" · "+ex.name)+'<small>原记录 '+esc(FitnessModel.kinds[ex.kind]||"未指定")+
+          ' · 动作库 '+FitnessModel.kinds[rule.suggested]+' · '+esc(transferSetsLabel(ex))+'</small>'+
+          '<select data-kind-index="'+i+'"><option value="">请选择负重类型</option>'+
+          Object.entries(FitnessModel.kinds).map(([key,label])=>'<option value="'+key+'"'+(key===value?" selected":"")+'>'+label+'</option>').join("")+'</select></label>';
+      }).join(""):"";
+    updateButton();
+  }
+  function transferSetsLabel(ex){
+    const sets=FitnessModel.setsOf(ex);
+    const peak=FitnessModel.measure([{kind:"load",setList:sets}]).maxWeight;
+    return sets.length+" 组"+(peak==null?"":" · 最高 "+peak+" kg");
+  }
+  conflicts.onchange=event=>{
+    const input=event.target.closest("[data-replace]");
+    if(!input)return;
+    plan.conflicts[Number(input.dataset.replace)].replace=input.checked;
+    draw();
+  };
+  issues.onchange=event=>{
+    const select=event.target.closest("[data-kind-index]");
+    if(!select)return;
+    plan.kinds.set(reviews[Number(select.dataset.kindIndex)].ex,select.value);
+    updateButton();
   };
   draw();
   rows.onclick=event=>{
@@ -358,6 +522,9 @@ function previewTransfer(data) {
     picker.onclick=e=>{
       const picked=e.target.closest("button");
       if(!picked)return;
+      entry.manual=true;
+      for (const row of data.records) for(const ex of row.exercises||[])
+        if(FitnessModel.idOf(ex)===entry.item.id)plan.kinds.delete(ex);
       entry.target=picked.hasAttribute("data-custom")?null:plan.targets[Number(picked.dataset.choice)];
       draw();
       rows.children[Number(button.dataset.index)].focus({preventScroll:true});
@@ -365,7 +532,6 @@ function previewTransfer(data) {
     picker.scrollIntoView({block:"nearest"});
   };
   box.querySelector("[data-abort]").onclick=()=>{box.replaceChildren();backupStatus("")};
-  const apply=byId("transferApply");
   apply.onclick=()=>{
     try {
       if(!apply.isConnected || apply.disabled)return;
@@ -377,13 +543,15 @@ function previewTransfer(data) {
       box.replaceChildren();
       renderFitness();
       closeOverlay("mineSettingsView");
-      toast("已合并 "+plan.records.length+" 条训练");
+      toast("已合并 "+selectedRows(plan).length+" 条训练");
     } catch(error) {backupStatus(error.message || "导入失败");}
   };
-  box.scrollIntoView({block:"nearest"});
+  byId("transferTitle").focus({preventScroll:true});
+  box.scrollIntoView({block:"start"});
 }
 
 window.importTrainingBackup = async raw => {
+  backupStatus("");
   byId("trainingTransfer")?.replaceChildren();
   let data;
   try { data = parseBackup(raw); }
@@ -394,7 +562,7 @@ window.importTrainingBackup = async raw => {
     return;
   }
   if (!await appConfirm("恢复训练备份？",
-    "将以文件中的 "+data.records.length+" 条训练和 "+data.profiles.length+" 条动作资料替换当前本地数据。",
+    "确认后，文件中的 "+data.records.length+" 条训练和 "+data.profiles.length+" 条动作资料将替换本机的数据。",
     {okText:"恢复备份"})) return;
 
   if (!writeTrainingData(data)) return;
@@ -404,10 +572,9 @@ window.importTrainingBackup = async raw => {
 };
 
 byId("mineSettingsContent").addEventListener("change", event => {
-  const keys = {theme:"our_theme",mode:"training_color_mode",unit:"training_weight_unit",numerals:"training_numerals"};
+  const keys = {unit:"training_weight_unit",numerals:"training_numerals"};
   const {name,value} = event.target;
   if (!Object.hasOwn(keys,name)) return;
-  if (name==="theme") localStorage.setItem(keys.mode,currentMode());
   localStorage.setItem(keys[name],value);
   preferences[name] = value;
   updateMine();
@@ -422,6 +589,8 @@ byId("minePage").addEventListener("click", event => {
   }
 });
 byId("mineSettingsContent").addEventListener("click", event => {
+  const theme=event.target.closest("[data-use-theme]");
+  if (theme) { chooseTheme(theme.dataset.useTheme); return; }
   const action = event.target.closest("[data-backup]")?.dataset.backup;
   if (action) backupStatus("");
   if (action === "export") exportTrainingBackup();
@@ -443,5 +612,4 @@ byId("mineSettingsView").onclick = event => {
   if (event.target === event.currentTarget) closeOverlay("mineSettingsView");
 };
 document.querySelectorAll("[data-app-version]").forEach(node=>node.textContent=versionName);
-systemDark.addEventListener("change",applyAppearance);
 updateMine();
