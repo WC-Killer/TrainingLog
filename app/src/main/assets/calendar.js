@@ -263,7 +263,7 @@ function sessionExercise(exercise, mine, muscle, position) {
 }
 
 // Render a separate metric row only in the glass theme. Values come from the same session totals.
-function glassSummary(exercises,total,minutes,count) {
+function exerciseSummary(exercises,total,minutes,count) {
   const metrics=[];
   if (exercises.length) metrics.push([exercises.length,"动作"],[total.sets,"组数"]);
   else if (count) metrics.push([count,"有氧项目"]);
@@ -303,11 +303,12 @@ function fitDayDetailHTML(date) {
     const rows=exercises.map((ex,index)=>sessionExercise(ex,mine,resolveMuscle(ex),index+1)).join("");
     const count=exercises.length+cardio.length;
     const detailTitle=count?'<h3 class="session-parts">动作明细 <small>共 '+count+' 项</small></h3>':"";
-    const glass=document.documentElement.dataset.palette==="glass";
+    const theme=document.documentElement.dataset.palette;
+    const glass=theme==="glass" || theme==="forest";
     const info=glass ? (volume && parts.length?'<span class="glass-parts">'+esc(parts.join(" · "))+'</span>':"")
       : '<div class="session-numbers">'+summary.map(text=>'<span>'+text+'</span>').join("")+'</div>';
     return '<article class="fit-session"><header class="workout-cover">'+heading+'<div class="cover-copy">'+title+
-      info+'</div>'+(glass?glassSummary(exercises,total,minutes,count):runnerArt)+'</header>'+
+      info+'</div>'+(glass?exerciseSummary(exercises,total,minutes,count):runnerArt)+'</header>'+
       detailTitle+rows+FitnessUI.cardioSummary(cardio,exercises.length)+(record.memo?'<div class="cd-memo">'+esc(record.memo)+'</div>':"")+'</article>';
   });
   return '<div class="cal-detail fit-session-list">'+sessions.join("")+'</div>';

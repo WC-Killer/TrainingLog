@@ -1,6 +1,7 @@
 "use strict";
 
 const themes = {
+  forest:{name:"森野",summary:"植物光影、力量记录与森林绿",numbers:"sans"},
   glass:{name:"潮汐玻璃",summary:"拟态玻璃 · 青蓝流光与晶透质感",numbers:"sans"},
   paper:{name:"纸刊",summary:"米白纸色、朱红细线和衬线排版",numbers:"serif"},
   pop:{name:"大力派",summary:"新粗野主义 · 撞色、圆角和运动插画",numbers:"sans"}
@@ -9,7 +10,7 @@ const numeralStyles = {serif:"衬线", sans:"无衬线", mono:"等宽"};
 const themeKey = "training_theme";
 const savedTheme = localStorage.getItem(themeKey);
 const preferences = {
-  theme: Object.hasOwn(themes,savedTheme) ? savedTheme : "paper",
+  theme: Object.hasOwn(themes,savedTheme) ? savedTheme : "forest",
   numerals: localStorage.getItem("training_numerals"),
   unit: localStorage.getItem("training_weight_unit") === "lb" ? "lb" : "kg",
 };
@@ -122,6 +123,14 @@ const panels = {
     render: () => '<div class="card"><h3>记录一次训练</h3><p>点底部的加号记录训练。点顶部月份展开日历。</p>'+
       '<h3>查看动作和趋势</h3><p>在动作库按部位和器械找动作，点开看要领和历史。记录训练时可从动作库一次选多个动作。</p>'+
       '<h3>保存数据</h3><p>换手机前，在「数据备份与恢复」导出备份。</p></div>',
+  },
+  changes: {
+    title: "更新日志",
+    render: () => '<article class="card release-notes"><h3>1.0.18 · 森野</h3>'+
+      '<ul><li>重排训练记录、动作库、编辑器与统计。已记录的训练可直接查看每组重量和次数。</li>'+
+      '<li>统计页按范围切换主组数或训练容量，图表下方可继续看训练场次和肌群分布。</li>'+
+      '<li>训练、备份与图片生成在本机完成。安装新版本请使用 APK 覆盖安装。</li></ul></article>'+
+      '<article class="card release-notes"><h3>1.0.17 · 潮汐玻璃</h3><p>加入潮汐玻璃主题，并可将训练记录生成图片分享。</p></article>',
   },
   about: {
     title: "关于应用",
@@ -583,10 +592,6 @@ byId("mineSettingsContent").addEventListener("change", event => {
 byId("minePage").addEventListener("click", event => {
   const button = event.target.closest("[data-mine-open]");
   if (button) openMinePanel(button.dataset.mineOpen);
-  else if (event.target.closest('a[href="/check-update"]') && !window.TrainingDevice) {
-    event.preventDefault();
-    window.open("https://github.com/WC-Killer/TrainingLog/releases/latest","_blank","noopener,noreferrer");
-  }
 });
 byId("mineSettingsContent").addEventListener("click", event => {
   const theme=event.target.closest("[data-use-theme]");

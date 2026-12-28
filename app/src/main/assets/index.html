@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN" data-palette="paper" data-dark="false">
+<html lang="zh-CN" data-palette="forest" data-dark="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F3EDE2">
-  <meta name="app-version" content="1.0.17">
+  <meta name="theme-color" content="#F4EEE4">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+  <meta name="app-version" content="1.0.18">
   <title>训练日记</title>
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="app.css">
@@ -12,6 +13,7 @@
   <link rel="stylesheet" href="editorial.css">
   <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="glass.css">
+  <link rel="stylesheet" href="forest.css">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -138,7 +140,7 @@
           <h2 id="helpSettings">帮助与应用</h2>
           <div class="card mine-list">
             <button class="mine-row" type="button" data-mine-open="help"><svg aria-hidden="true"><use href="#icon-help"/></svg><span>使用帮助</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
-            <a class="mine-row" href="/check-update"><svg aria-hidden="true"><use href="#icon-update"/></svg><span>检查更新</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></a>
+            <button class="mine-row" type="button" data-mine-open="changes"><svg aria-hidden="true"><use href="#icon-update"/></svg><span>更新日志</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
             <button class="mine-row" type="button" data-mine-open="about"><svg aria-hidden="true"><use href="#icon-about"/></svg><span>关于应用</span><svg class="mine-next" aria-hidden="true"><use href="#icon-next"/></svg></button>
           </div>
         </section>

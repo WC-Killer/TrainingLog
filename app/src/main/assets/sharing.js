@@ -5,6 +5,7 @@ const trainingShare=(()=>{
   const width=520, margin=32, contentWidth=width-2*margin;
   const bodyTop=247, bodyBottom=1500, scale=2;
   const palettes={
+    forest:{paper:"#F4EEE4",ink:"#19362B",muted:"#46584A",accent:"#2A624B",rule:"#A5B9A7",panel:"#DDE9D3"},
     glass:{paper:"#103F55",ink:"#FFFFFF",muted:"#DEF9F6",accent:"#91FFE4",rule:"#7DB5BE",panel:"#E1FFF6"},
     paper:{paper:"#F4EEE3",ink:"#25211E",muted:"#62584D",accent:"#A53427",rule:"#C9BCA8",panel:"#FFF9EF"},
     pop:{paper:"#FFCC80",ink:"#151515",muted:"#37253C",accent:"#512576",rule:"#151515",panel:"#BAFAA9"}
@@ -256,7 +257,7 @@ const trainingShare=(()=>{
       glassArt=art;
       pop=usePop;
       runner=illustration;
-      colors=glass?palettes.glass:pop?palettes.pop:palettes.paper;
+      colors=palettes[document.documentElement.dataset.palette] || palettes.paper;
       pages=layout(record);
       page=0;
       paint();

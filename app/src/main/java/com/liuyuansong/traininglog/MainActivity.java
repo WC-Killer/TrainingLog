@@ -28,18 +28,15 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";
-    private static final String CHECK_UPDATE = "https://" + HOST + "/check-update";
     private static final int EXPORT_BACKUP = 21;
     private static final int IMPORT_BACKUP = 22;
     private static final int BACKUP_LIMIT = 8 * 1024 * 1024;
     private WebView webView;
-    private AppUpdater updater;
     private byte[] pendingBackup;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        updater = new AppUpdater(this);
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -50,10 +47,6 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request.isForMainFrame() && CHECK_UPDATE.equals(request.getUrl().toString())) {
-                    updater.check(true);
-                    return true;
-                }
                 return !START.equals(request.getUrl().toString());
             }
 
@@ -93,7 +86,8 @@ public final class MainActivity extends Activity {
             case "fitness.css":
             case "editorial.css":
             case "themes.css":
-            case "glass.css": return "text/css";
+            case "glass.css":
+            case "forest.css": return "text/css";
             case "shell.js":
             case "preferences.js":
             case "training.js":
@@ -115,7 +109,9 @@ public final class MainActivity extends Activity {
             case "theme-pop.webp":
             case "theme-glass.webp":
             case "tide.webp":
-            case "crystal.webp": return "image/webp";
+            case "crystal.webp":
+            case "forest-workout.webp":
+            case "theme-forest.webp": return "image/webp";
             case "plates.png":
             case "icon.png": return "image/png";
             default: return null;
@@ -267,20 +263,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        updater.onResume();
-    }
-
-    @Override
-    protected void onPause() {
-        updater.onPause();
-        super.onPause();
-    }
-
-    @Override
     protected void onDestroy() {
-        updater.destroy();
         setContentView(new android.widget.FrameLayout(this));
         webView.removeJavascriptInterface("TrainingDevice");
         webView.destroy();

@@ -234,7 +234,7 @@
     const formatTick=new Intl.NumberFormat("zh-CN",{maximumFractionDigits:4});
     const scientificTick=new Intl.NumberFormat("zh-CN",{notation:"scientific",maximumSignificantDigits:10});
     const first=points[0].day, last=points.at(-1).day;
-    const capsuleBars=bars && document.documentElement.dataset.palette==="pop";
+    const capsuleBars=bars && ["pop","forest"].includes(document.documentElement.dataset.palette);
     const recentStart=points[Math.max(0,points.length-(capsuleBars?7:recentTrendPoints))].day;
     const span=Math.max(1,last-recentStart);
     const latest=Math.max(first,last-span);
@@ -1090,6 +1090,9 @@
     const metrics=statCards(statsReport,["strength","sets","reps"]);
     const muscles=muscleCards(statsReport,today);
     switch (document.documentElement.dataset.palette) {
+      case "forest":
+        box.innerHTML=chart+overview+muscles+metrics+context;
+        break;
       case "glass":
         box.innerHTML=statCards(statsReport,["volume","sessions","cardio"])+chart+metrics+context+muscles;
         break;
